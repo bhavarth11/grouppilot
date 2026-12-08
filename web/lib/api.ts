@@ -78,3 +78,37 @@ export type Preview = {
   policy: Check[];
   can_approve: boolean;
 };
+
+export type GuestLink = {
+  kind: "payer" | "household";
+  name: string;
+  travellers: number | null;
+  token: string;
+  path: string;
+  owed_paise: number;
+  paid_paise: number;
+};
+
+export type GuestView = {
+  kind: "payer" | "household";
+  name: string;
+  trip: { name: string; destination: string; start_date: string; end_date: string; status: string };
+  payer: string | null;
+  travellers: { name: string; origin: string; pax_type: string; notes: string | null }[];
+  quote_id: string | null;
+  lines: {
+    product: string;
+    description: string;
+    travellers: number;
+    amount_paise: number;
+    is_topup: boolean;
+    refundable: boolean;
+    cancel_by: string | null;
+  }[];
+  covered_by: { payer: string; amount_paise: number }[];
+  owed_paise: number;
+  paid_paise: number;
+  due_paise: number;
+};
+
+export type PayerPreset = { id: string; label: string };
