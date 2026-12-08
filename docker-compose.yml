@@ -1,0 +1,41 @@
+# Whole stack: docker compose up --build, then open http://localhost:3000
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: grouppilot
+      POSTGRES_PASSWORD: grouppilot
+      POSTGRES_DB: grouppilot
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "grouppilot"]
+      interval: 3s
+      retries: 20
+    ports: ["5432:5432"]
+
+  tbo-mock:
+    build: .
+    command: ["uvicorn", "tbo_mock.app:app", "--host", "0.0.0.0", "--port", "8001"]
+    ports: ["8001:8001"]
+
+  api:
+    build: .
+    command: ["sh", "-c", "python -m grouppilot.core.seed && uvicorn grouppilot.main:app --host 0.0.0.0 --port 8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://grouppilot:grouppilot@db:5432/grouppilot
+      TBO_AIR_BASE_URL: http://tbo-mock:8001
+      TBO_HOTEL_BASE_URL: http://tbo-mock:8001
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      APPROVAL_SECRET: ${APPROVAL_SECRET:-dev-only-change-me}
+      WEB_BASE_URL: http://localhost:3000
+    depends_on:
+      db: {condition: service_healthy}
+      tbo-mock: {condition: service_started}
+    ports: ["8000:8000"]
+
+  web:
+    build:
+      context: ./web
+      args:
+        NEXT_PUBLIC_API_URL: http://localhost:8000
+    depends_on: [api]
+    ports: ["3000:3000"]

@@ -1,0 +1,251 @@
+[
+  {
+    "description": "Price a quote from search options. Each item is an option_id plus which travellers it covers (\"all\", \"origin:BOM\", or traveller ids). Mark is_topup for extras the travellers pay themselves under sponsor_topup. Returns the total, per-head price, who pays what, and warnings to tell the agent about. Replaces the trip's previous draft quote.",
+    "input_schema": {
+      "$defs": {
+        "QuoteItem": {
+          "properties": {
+            "is_topup": {
+              "default": false,
+              "description": "Under sponsor_topup, the travellers pay this line themselves",
+              "title": "Is Topup",
+              "type": "boolean"
+            },
+            "option_id": {
+              "description": "An option_id returned by a search tool in this conversation",
+              "title": "Option Id",
+              "type": "string"
+            },
+            "travellers": {
+              "default": "all",
+              "description": "\"all\", \"origin:BOM\", or comma-separated traveller ids",
+              "title": "Travellers",
+              "type": "string"
+            }
+          },
+          "required": [
+            "option_id"
+          ],
+          "title": "QuoteItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "items": {
+          "items": {
+            "$ref": "#/$defs/QuoteItem"
+          },
+          "title": "Items",
+          "type": "array"
+        },
+        "markup_pct": {
+          "default": 8.0,
+          "maximum": 40,
+          "minimum": 0,
+          "title": "Markup Pct",
+          "type": "number"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "items"
+      ],
+      "type": "object"
+    },
+    "name": "build_quote"
+  },
+  {
+    "description": "Read a saved quote with every line, who pays it, and its warnings.",
+    "input_schema": {
+      "properties": {
+        "quote_id": {
+          "title": "Quote Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote_id"
+      ],
+      "type": "object"
+    },
+    "name": "get_quote"
+  },
+  {
+    "description": "Look up a trip: dates, destination, must-arrive-by time, travellers by origin city, who pays (the payer preset), notes, and existing quotes and open changes. Call this first.",
+    "input_schema": {
+      "properties": {
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id"
+      ],
+      "type": "object"
+    },
+    "name": "get_trip"
+  },
+  {
+    "description": "Turn a quote into a proposed booking change. Nothing is booked: the agent sees a preview of every step, the exact charge and the deadlines, and approves it in GroupPilot. Tell the agent it is waiting for their approval.",
+    "input_schema": {
+      "properties": {
+        "quote_id": {
+          "title": "Quote Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "quote_id"
+      ],
+      "type": "object"
+    },
+    "name": "propose_booking"
+  },
+  {
+    "description": "Search TBO for flights on one route and date for a number of travellers. Groups larger than 9 are fine: TBO seats at most 9 per booking, so GroupPilot prices per traveller and splits into PNRs of at most 9 later. Returns options with an option_id to use in build_quote.",
+    "input_schema": {
+      "properties": {
+        "arrive_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "HH:MM local; drop flights that land later",
+          "title": "Arrive By"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "destination": {
+          "description": "IATA code, e.g. GOI",
+          "title": "Destination",
+          "type": "string"
+        },
+        "origin": {
+          "description": "IATA code, e.g. BOM",
+          "title": "Origin",
+          "type": "string"
+        },
+        "pax": {
+          "description": "Travellers to seat; GroupPilot splits into PNRs of at most 9",
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Pax",
+          "type": "integer"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "origin",
+        "destination",
+        "date",
+        "pax"
+      ],
+      "type": "object"
+    },
+    "name": "search_flights"
+  },
+  {
+    "description": "Search TBO hotels in a city for a number of rooms and nights. Returns each hotel's room and rate options (refundable or not, cancel-by deadline) with an option_id to use in build_quote.",
+    "input_schema": {
+      "properties": {
+        "adults_per_room": {
+          "default": 2,
+          "maximum": 3,
+          "minimum": 1,
+          "title": "Adults Per Room",
+          "type": "integer"
+        },
+        "check_in": {
+          "format": "date",
+          "title": "Check In",
+          "type": "string"
+        },
+        "check_out": {
+          "format": "date",
+          "title": "Check Out",
+          "type": "string"
+        },
+        "city_code": {
+          "description": "TBO city code from the trip, e.g. GOA-IN",
+          "title": "City Code",
+          "type": "string"
+        },
+        "refundable_only": {
+          "default": false,
+          "title": "Refundable Only",
+          "type": "boolean"
+        },
+        "rooms": {
+          "maximum": 60,
+          "minimum": 1,
+          "title": "Rooms",
+          "type": "integer"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "city_code",
+        "check_in",
+        "check_out",
+        "rooms"
+      ],
+      "type": "object"
+    },
+    "name": "search_hotels"
+  },
+  {
+    "description": "Search airport transfers in the destination city for a number of travellers. Returns vehicle options with an option_id to use in build_quote.",
+    "input_schema": {
+      "properties": {
+        "city_code": {
+          "title": "City Code",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "pax": {
+          "maximum": 200,
+          "minimum": 1,
+          "title": "Pax",
+          "type": "integer"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "city_code",
+        "date",
+        "pax"
+      ],
+      "type": "object"
+    },
+    "name": "search_transfers"
+  }
+]

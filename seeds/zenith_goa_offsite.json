@@ -1,0 +1,627 @@
+{
+  "agency": {
+    "id": "ag_coastline",
+    "name": "Coastline Corporate Travel",
+    "city": "Mumbai"
+  },
+  "trip": {
+    "id": "trp_zenith_goa",
+    "agency_id": "ag_coastline",
+    "name": "Zenith Pharma sales offsite, Goa",
+    "kind": "corporate_offsite",
+    "destination": "GOI",
+    "destination_city_code": "GOA-IN",
+    "start_date": "2027-01-14",
+    "end_date": "2027-01-16",
+    "must_arrive_by": "2027-01-14T14:00:00",
+    "payer_preset": "sponsor_topup",
+    "sponsor_payer_id": "zg_pay_company",
+    "brief": "Hi, Anjali from Zenith HR. Sales offsite in Goa, 14 to 16 Jan, 28 people: 12 from Mumbai, 9 from Bengaluru, 7 from Delhi (two are spouses, they pay their own way). Kickoff at 3 pm on the 14th, so everyone must land by 2. 4-star near the beach, twin sharing, breakfast included, a hall for 30. Company pays economy flights, twin-share rooms and airport transfers. Anyone who wants a single room or an upgrade tops up themselves. Budget about 32k a head.",
+    "status": "planning",
+    "version": 1
+  },
+  "payers": [
+    {
+      "id": "zg_pay_company",
+      "name": "Zenith Pharma Ltd",
+      "kind": "company",
+      "contact": "Anjali Desai, HR (sample)"
+    },
+    {
+      "id": "zg_pay_h01",
+      "name": "Rohan Kulkarni",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h02",
+      "name": "Priya Nair",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h03",
+      "name": "Amit Deshpande",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h04",
+      "name": "Sneha Joshi",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h05",
+      "name": "Vikram Rao",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h06",
+      "name": "Ananya Iyer",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h07",
+      "name": "Karan Mehta",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h08",
+      "name": "Pooja Shetty",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h09",
+      "name": "Nikhil Patil",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h10",
+      "name": "Meera Pillai",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h11",
+      "name": "Arjun Sawant",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h12",
+      "name": "Divya Ramesh",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h13",
+      "name": "Sanjay Gowda",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h14",
+      "name": "Lakshmi Narayan",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h15",
+      "name": "Rahul Hegde",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h16",
+      "name": "Kavya Reddy",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h17",
+      "name": "Suresh Babu",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h18",
+      "name": "Nandini Rao",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h19",
+      "name": "Harish Kumar",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h20",
+      "name": "Aditi Bhat",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h21",
+      "name": "Neha Sharma",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h22",
+      "name": "Rajat Verma",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h23",
+      "name": "Sakshi Gupta",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h24",
+      "name": "Manish Arora",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h25",
+      "name": "Ritu Malhotra",
+      "kind": "person",
+      "contact": null
+    },
+    {
+      "id": "zg_pay_h26",
+      "name": "Gaurav Singh",
+      "kind": "person",
+      "contact": null
+    }
+  ],
+  "households": [
+    {
+      "id": "zg_h01",
+      "name": "Kulkarni household",
+      "payer_id": "zg_pay_h01",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h02",
+      "name": "Nair",
+      "payer_id": "zg_pay_h02",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h03",
+      "name": "Deshpande",
+      "payer_id": "zg_pay_h03",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h04",
+      "name": "Joshi",
+      "payer_id": "zg_pay_h04",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h05",
+      "name": "Rao",
+      "payer_id": "zg_pay_h05",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h06",
+      "name": "Iyer",
+      "payer_id": "zg_pay_h06",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h07",
+      "name": "Mehta",
+      "payer_id": "zg_pay_h07",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h08",
+      "name": "Shetty",
+      "payer_id": "zg_pay_h08",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h09",
+      "name": "Patil",
+      "payer_id": "zg_pay_h09",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h10",
+      "name": "Pillai",
+      "payer_id": "zg_pay_h10",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h11",
+      "name": "Sawant",
+      "payer_id": "zg_pay_h11",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h12",
+      "name": "Ramesh",
+      "payer_id": "zg_pay_h12",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h13",
+      "name": "Gowda",
+      "payer_id": "zg_pay_h13",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h14",
+      "name": "Narayan",
+      "payer_id": "zg_pay_h14",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h15",
+      "name": "Hegde",
+      "payer_id": "zg_pay_h15",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h16",
+      "name": "Reddy",
+      "payer_id": "zg_pay_h16",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h17",
+      "name": "Babu",
+      "payer_id": "zg_pay_h17",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h18",
+      "name": "Rao",
+      "payer_id": "zg_pay_h18",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h19",
+      "name": "Kumar",
+      "payer_id": "zg_pay_h19",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h20",
+      "name": "Bhat",
+      "payer_id": "zg_pay_h20",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h21",
+      "name": "Sharma household",
+      "payer_id": "zg_pay_h21",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h22",
+      "name": "Verma",
+      "payer_id": "zg_pay_h22",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h23",
+      "name": "Gupta",
+      "payer_id": "zg_pay_h23",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h24",
+      "name": "Arora",
+      "payer_id": "zg_pay_h24",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h25",
+      "name": "Malhotra",
+      "payer_id": "zg_pay_h25",
+      "billed_to": null
+    },
+    {
+      "id": "zg_h26",
+      "name": "Singh",
+      "payer_id": "zg_pay_h26",
+      "billed_to": null
+    }
+  ],
+  "travellers": [
+    {
+      "id": "zg_t01",
+      "full_name": "Rohan Kulkarni",
+      "household_id": "zg_h01",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t02",
+      "full_name": "Isha Kulkarni",
+      "household_id": "zg_h01",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": "Spouse, not an employee: pays own share",
+      "pays_own": true
+    },
+    {
+      "id": "zg_t03",
+      "full_name": "Priya Nair",
+      "household_id": "zg_h02",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t04",
+      "full_name": "Amit Deshpande",
+      "household_id": "zg_h03",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t05",
+      "full_name": "Sneha Joshi",
+      "household_id": "zg_h04",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t06",
+      "full_name": "Vikram Rao",
+      "household_id": "zg_h05",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t07",
+      "full_name": "Ananya Iyer",
+      "household_id": "zg_h06",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t08",
+      "full_name": "Karan Mehta",
+      "household_id": "zg_h07",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t09",
+      "full_name": "Pooja Shetty",
+      "household_id": "zg_h08",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t10",
+      "full_name": "Nikhil Patil",
+      "household_id": "zg_h09",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t11",
+      "full_name": "Meera Pillai",
+      "household_id": "zg_h10",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t12",
+      "full_name": "Arjun Sawant",
+      "household_id": "zg_h11",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t13",
+      "full_name": "Divya Ramesh",
+      "household_id": "zg_h12",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t14",
+      "full_name": "Sanjay Gowda",
+      "household_id": "zg_h13",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t15",
+      "full_name": "Lakshmi Narayan",
+      "household_id": "zg_h14",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t16",
+      "full_name": "Rahul Hegde",
+      "household_id": "zg_h15",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t17",
+      "full_name": "Kavya Reddy",
+      "household_id": "zg_h16",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t18",
+      "full_name": "Suresh Babu",
+      "household_id": "zg_h17",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t19",
+      "full_name": "Nandini Rao",
+      "household_id": "zg_h18",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t20",
+      "full_name": "Harish Kumar",
+      "household_id": "zg_h19",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t21",
+      "full_name": "Aditi Bhat",
+      "household_id": "zg_h20",
+      "pax_type": "adult",
+      "origin": "BLR",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t22",
+      "full_name": "Neha Sharma",
+      "household_id": "zg_h21",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t23",
+      "full_name": "Varun Sharma",
+      "household_id": "zg_h21",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": "Spouse, not an employee: pays own share",
+      "pays_own": true
+    },
+    {
+      "id": "zg_t24",
+      "full_name": "Rajat Verma",
+      "household_id": "zg_h22",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t25",
+      "full_name": "Sakshi Gupta",
+      "household_id": "zg_h23",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t26",
+      "full_name": "Manish Arora",
+      "household_id": "zg_h24",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t27",
+      "full_name": "Ritu Malhotra",
+      "household_id": "zg_h25",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "zg_t28",
+      "full_name": "Gaurav Singh",
+      "household_id": "zg_h26",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    }
+  ]
+}

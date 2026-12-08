@@ -1,0 +1,647 @@
+{
+  "Agency": {
+    "properties": {
+      "city": {
+        "title": "City",
+        "type": "string"
+      },
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "city"
+    ],
+    "title": "Agency",
+    "type": "object"
+  },
+  "Household": {
+    "description": "The unit that travels and pays together.\n\npayer_id is the household's own wallet: it pays top-ups, and everything when the preset is each_pays_own.\nbilled_to overrides the trip's sponsor for the lines the sponsor would pay (a per-household exception,\ne.g. the groom's family hosting its own side of a wedding).",
+    "properties": {
+      "billed_to": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Billed To"
+      },
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      },
+      "payer_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Payer Id"
+      }
+    },
+    "required": [
+      "id",
+      "name"
+    ],
+    "title": "Household",
+    "type": "object"
+  },
+  "Payer": {
+    "properties": {
+      "contact": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Contact"
+      },
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "company",
+          "household",
+          "person",
+          "host"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      }
+    },
+    "required": [
+      "id",
+      "name",
+      "kind"
+    ],
+    "title": "Payer",
+    "type": "object"
+  },
+  "Traveller": {
+    "properties": {
+      "full_name": {
+        "title": "Full Name",
+        "type": "string"
+      },
+      "household_id": {
+        "title": "Household Id",
+        "type": "string"
+      },
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "linked_adult_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "For infants: the adult they fly on",
+        "title": "Linked Adult Id"
+      },
+      "notes": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Notes"
+      },
+      "origin": {
+        "description": "IATA code of the airport they fly from, e.g. BOM",
+        "title": "Origin",
+        "type": "string"
+      },
+      "pax_type": {
+        "default": "adult",
+        "enum": [
+          "adult",
+          "child",
+          "infant"
+        ],
+        "title": "Pax Type",
+        "type": "string"
+      },
+      "pays_own": {
+        "default": false,
+        "description": "Their lines go to their household's payer whatever the preset",
+        "title": "Pays Own",
+        "type": "boolean"
+      }
+    },
+    "required": [
+      "id",
+      "full_name",
+      "household_id",
+      "origin"
+    ],
+    "title": "Traveller",
+    "type": "object"
+  },
+  "Trip": {
+    "properties": {
+      "agency_id": {
+        "title": "Agency Id",
+        "type": "string"
+      },
+      "brief": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Brief"
+      },
+      "destination": {
+        "description": "IATA code of the destination airport, e.g. GOI",
+        "title": "Destination",
+        "type": "string"
+      },
+      "destination_city_code": {
+        "description": "TBO hotel city code, e.g. GOA-IN",
+        "title": "Destination City Code",
+        "type": "string"
+      },
+      "end_date": {
+        "format": "date",
+        "title": "End Date",
+        "type": "string"
+      },
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "kind": {
+        "enum": [
+          "corporate_offsite",
+          "wedding",
+          "school",
+          "pilgrimage",
+          "other"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "must_arrive_by": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Must Arrive By"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      },
+      "payer_preset": {
+        "enum": [
+          "one_payer",
+          "each_pays_own",
+          "sponsor_topup"
+        ],
+        "title": "Payer Preset",
+        "type": "string"
+      },
+      "sponsor_payer_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "Pays by default under one_payer and sponsor_topup",
+        "title": "Sponsor Payer Id"
+      },
+      "start_date": {
+        "format": "date",
+        "title": "Start Date",
+        "type": "string"
+      },
+      "status": {
+        "default": "planning",
+        "enum": [
+          "planning",
+          "quoted",
+          "booked",
+          "travelling",
+          "closed"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "version": {
+        "default": 1,
+        "title": "Version",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "id",
+      "agency_id",
+      "name",
+      "kind",
+      "destination",
+      "destination_city_code",
+      "start_date",
+      "end_date",
+      "payer_preset"
+    ],
+    "title": "Trip",
+    "type": "object"
+  },
+  "TripSeed": {
+    "$defs": {
+      "Agency": {
+        "properties": {
+          "city": {
+            "title": "City",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "city"
+        ],
+        "title": "Agency",
+        "type": "object"
+      },
+      "Household": {
+        "description": "The unit that travels and pays together.\n\npayer_id is the household's own wallet: it pays top-ups, and everything when the preset is each_pays_own.\nbilled_to overrides the trip's sponsor for the lines the sponsor would pay (a per-household exception,\ne.g. the groom's family hosting its own side of a wedding).",
+        "properties": {
+          "billed_to": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Billed To"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Payer Id"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "Household",
+        "type": "object"
+      },
+      "Payer": {
+        "properties": {
+          "contact": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Contact"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "company",
+              "household",
+              "person",
+              "host"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "kind"
+        ],
+        "title": "Payer",
+        "type": "object"
+      },
+      "Traveller": {
+        "properties": {
+          "full_name": {
+            "title": "Full Name",
+            "type": "string"
+          },
+          "household_id": {
+            "title": "Household Id",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "linked_adult_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "For infants: the adult they fly on",
+            "title": "Linked Adult Id"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Notes"
+          },
+          "origin": {
+            "description": "IATA code of the airport they fly from, e.g. BOM",
+            "title": "Origin",
+            "type": "string"
+          },
+          "pax_type": {
+            "default": "adult",
+            "enum": [
+              "adult",
+              "child",
+              "infant"
+            ],
+            "title": "Pax Type",
+            "type": "string"
+          },
+          "pays_own": {
+            "default": false,
+            "description": "Their lines go to their household's payer whatever the preset",
+            "title": "Pays Own",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "full_name",
+          "household_id",
+          "origin"
+        ],
+        "title": "Traveller",
+        "type": "object"
+      },
+      "Trip": {
+        "properties": {
+          "agency_id": {
+            "title": "Agency Id",
+            "type": "string"
+          },
+          "brief": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Brief"
+          },
+          "destination": {
+            "description": "IATA code of the destination airport, e.g. GOI",
+            "title": "Destination",
+            "type": "string"
+          },
+          "destination_city_code": {
+            "description": "TBO hotel city code, e.g. GOA-IN",
+            "title": "Destination City Code",
+            "type": "string"
+          },
+          "end_date": {
+            "format": "date",
+            "title": "End Date",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "corporate_offsite",
+              "wedding",
+              "school",
+              "pilgrimage",
+              "other"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "must_arrive_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Must Arrive By"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payer_preset": {
+            "enum": [
+              "one_payer",
+              "each_pays_own",
+              "sponsor_topup"
+            ],
+            "title": "Payer Preset",
+            "type": "string"
+          },
+          "sponsor_payer_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Pays by default under one_payer and sponsor_topup",
+            "title": "Sponsor Payer Id"
+          },
+          "start_date": {
+            "format": "date",
+            "title": "Start Date",
+            "type": "string"
+          },
+          "status": {
+            "default": "planning",
+            "enum": [
+              "planning",
+              "quoted",
+              "booked",
+              "travelling",
+              "closed"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "version": {
+            "default": 1,
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "agency_id",
+          "name",
+          "kind",
+          "destination",
+          "destination_city_code",
+          "start_date",
+          "end_date",
+          "payer_preset"
+        ],
+        "title": "Trip",
+        "type": "object"
+      }
+    },
+    "description": "What a seed file in seeds/ contains.",
+    "properties": {
+      "agency": {
+        "$ref": "#/$defs/Agency"
+      },
+      "households": {
+        "items": {
+          "$ref": "#/$defs/Household"
+        },
+        "title": "Households",
+        "type": "array"
+      },
+      "payers": {
+        "items": {
+          "$ref": "#/$defs/Payer"
+        },
+        "title": "Payers",
+        "type": "array"
+      },
+      "travellers": {
+        "items": {
+          "$ref": "#/$defs/Traveller"
+        },
+        "title": "Travellers",
+        "type": "array"
+      },
+      "trip": {
+        "$ref": "#/$defs/Trip"
+      }
+    },
+    "required": [
+      "agency",
+      "trip",
+      "payers",
+      "households",
+      "travellers"
+    ],
+    "title": "TripSeed",
+    "type": "object"
+  }
+}

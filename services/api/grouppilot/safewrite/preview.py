@@ -1,0 +1,46 @@
+"""Preview a proposed change: the diff plus every check and policy rule, and whether it can be approved.
+Builder 1 extends the checks (live re-price via PreBook and FareQuote, seat counts, payment status)."""
+
+from __future__ import annotations
+
+from datetime import UTC, datetime
+
+from sqlalchemy.orm import Session
+
+from ..contracts.change import ChangeDiff, Check, Preview
+from ..core import models as m
+from ..core.policy import get_policy
+
+
+def load_diff(s: Session, change_id: str) -> tuple[m.Change, ChangeDiff]:
+    row = s.get(m.Change, change_id)
+    if row is None:
+        raise ValueError(f"No change {change_id}")
+    return row, ChangeDiff.model_validate(row.diff)
+
+
+def preview(s: Session, change_id: str) -> Preview:
+    row, diff = load_diff(s, change_id)
+    trip = s.get(m.Trip, diff.trip_id)
+    policy = get_policy()
+    now = datetime.now(UTC).replace(tzinfo=None)
+    checks = [
+        Check(name="status", ok=row.status == "proposed", detail=f"Change is {row.status}"),
+        Check(name="trip_version", ok=trip is not None and trip.version == diff.base_version,
+              detail="Trip unchanged since this was proposed" if trip and trip.version == diff.base_version
+              else "The trip changed since this was proposed: propose again"),
+        Check(name="not_expired", ok=diff.expires_at > now, detail=f"Proposal valid until {diff.expires_at:%d %b %H:%M}"),
+    ]
+    first_irreversible = next((o.seq for o in diff.ops if not o.reversible), None)
+    late_reversible = [o for o in diff.ops if first_irreversible and o.seq > first_irreversible and o.reversible
+                       and o.op not in ("ledger.post", "notify")]
+    rules = [
+        Check(name="kill_switch", ok=not policy.kill_switch,
+              detail="Kill switch is on: nothing executes" if policy.kill_switch else "Kill switch off"),
+        Check(name="irreversible_last", ok=not late_reversible,
+              detail="Steps that can't be undone run last" if not late_reversible
+              else "A reversible step runs after one that can't be undone"),
+        Check(name="pnr_size", ok=all(len(o.params.get("travellers", [])) <= policy.max_pax_per_pnr for o in diff.ops),
+              detail=f"Every PNR has at most {policy.max_pax_per_pnr} travellers"),
+    ]
+    return Preview(diff=diff, checks=checks, policy=rules, can_approve=all(c.ok for c in checks + rules))

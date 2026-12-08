@@ -1,0 +1,269 @@
+{
+  "BuildQuoteIn": {
+    "$defs": {
+      "QuoteItem": {
+        "properties": {
+          "is_topup": {
+            "default": false,
+            "description": "Under sponsor_topup, the travellers pay this line themselves",
+            "title": "Is Topup",
+            "type": "boolean"
+          },
+          "option_id": {
+            "description": "An option_id returned by a search tool in this conversation",
+            "title": "Option Id",
+            "type": "string"
+          },
+          "travellers": {
+            "default": "all",
+            "description": "\"all\", \"origin:BOM\", or comma-separated traveller ids",
+            "title": "Travellers",
+            "type": "string"
+          }
+        },
+        "required": [
+          "option_id"
+        ],
+        "title": "QuoteItem",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "items": {
+        "items": {
+          "$ref": "#/$defs/QuoteItem"
+        },
+        "title": "Items",
+        "type": "array"
+      },
+      "markup_pct": {
+        "default": 8.0,
+        "maximum": 40,
+        "minimum": 0,
+        "title": "Markup Pct",
+        "type": "number"
+      },
+      "trip_id": {
+        "title": "Trip Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "trip_id",
+      "items"
+    ],
+    "title": "BuildQuoteIn",
+    "type": "object"
+  },
+  "GetChangeIn": {
+    "properties": {
+      "change_id": {
+        "title": "Change Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "change_id"
+    ],
+    "title": "GetChangeIn",
+    "type": "object"
+  },
+  "GetQuoteIn": {
+    "properties": {
+      "quote_id": {
+        "title": "Quote Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "quote_id"
+    ],
+    "title": "GetQuoteIn",
+    "type": "object"
+  },
+  "GetTripIn": {
+    "properties": {
+      "trip_id": {
+        "title": "Trip Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "trip_id"
+    ],
+    "title": "GetTripIn",
+    "type": "object"
+  },
+  "ProposeBookingIn": {
+    "properties": {
+      "quote_id": {
+        "title": "Quote Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "quote_id"
+    ],
+    "title": "ProposeBookingIn",
+    "type": "object"
+  },
+  "QuoteItem": {
+    "properties": {
+      "is_topup": {
+        "default": false,
+        "description": "Under sponsor_topup, the travellers pay this line themselves",
+        "title": "Is Topup",
+        "type": "boolean"
+      },
+      "option_id": {
+        "description": "An option_id returned by a search tool in this conversation",
+        "title": "Option Id",
+        "type": "string"
+      },
+      "travellers": {
+        "default": "all",
+        "description": "\"all\", \"origin:BOM\", or comma-separated traveller ids",
+        "title": "Travellers",
+        "type": "string"
+      }
+    },
+    "required": [
+      "option_id"
+    ],
+    "title": "QuoteItem",
+    "type": "object"
+  },
+  "SearchFlightsIn": {
+    "properties": {
+      "arrive_by": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "HH:MM local; drop flights that land later",
+        "title": "Arrive By"
+      },
+      "date": {
+        "format": "date",
+        "title": "Date",
+        "type": "string"
+      },
+      "destination": {
+        "description": "IATA code, e.g. GOI",
+        "title": "Destination",
+        "type": "string"
+      },
+      "origin": {
+        "description": "IATA code, e.g. BOM",
+        "title": "Origin",
+        "type": "string"
+      },
+      "pax": {
+        "description": "Travellers to seat; GroupPilot splits into PNRs of at most 9",
+        "maximum": 60,
+        "minimum": 1,
+        "title": "Pax",
+        "type": "integer"
+      },
+      "trip_id": {
+        "title": "Trip Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "trip_id",
+      "origin",
+      "destination",
+      "date",
+      "pax"
+    ],
+    "title": "SearchFlightsIn",
+    "type": "object"
+  },
+  "SearchHotelsIn": {
+    "properties": {
+      "adults_per_room": {
+        "default": 2,
+        "maximum": 3,
+        "minimum": 1,
+        "title": "Adults Per Room",
+        "type": "integer"
+      },
+      "check_in": {
+        "format": "date",
+        "title": "Check In",
+        "type": "string"
+      },
+      "check_out": {
+        "format": "date",
+        "title": "Check Out",
+        "type": "string"
+      },
+      "city_code": {
+        "description": "TBO city code from the trip, e.g. GOA-IN",
+        "title": "City Code",
+        "type": "string"
+      },
+      "refundable_only": {
+        "default": false,
+        "title": "Refundable Only",
+        "type": "boolean"
+      },
+      "rooms": {
+        "maximum": 60,
+        "minimum": 1,
+        "title": "Rooms",
+        "type": "integer"
+      },
+      "trip_id": {
+        "title": "Trip Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "trip_id",
+      "city_code",
+      "check_in",
+      "check_out",
+      "rooms"
+    ],
+    "title": "SearchHotelsIn",
+    "type": "object"
+  },
+  "SearchTransfersIn": {
+    "properties": {
+      "city_code": {
+        "title": "City Code",
+        "type": "string"
+      },
+      "date": {
+        "format": "date",
+        "title": "Date",
+        "type": "string"
+      },
+      "pax": {
+        "maximum": 200,
+        "minimum": 1,
+        "title": "Pax",
+        "type": "integer"
+      },
+      "trip_id": {
+        "title": "Trip Id",
+        "type": "string"
+      }
+    },
+    "required": [
+      "trip_id",
+      "city_code",
+      "date",
+      "pax"
+    ],
+    "title": "SearchTransfersIn",
+    "type": "object"
+  }
+}
