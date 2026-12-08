@@ -1,11 +1,12 @@
-"""In-memory state for the mock TBO server: demo clock, sessions, search traces and failure switches.
+"""In-memory state for the mock TBO server: demo clock, sessions, search traces, bookings, change requests,
+seat and room inventory, and failure switches.
 
-Builder 1 owns this file. The read side (tokens, traces, clock) is in place; bookings,
-change requests and the failure switches' effects on write calls are still to build.
+Builder 1 owns this file.
 """
 
 from __future__ import annotations
 
+import hashlib
 import threading
 import uuid
 from dataclasses import dataclass, field
@@ -15,6 +16,9 @@ from typing import Any
 # The demo starts a few weeks before the seeded trips.
 DEFAULT_NOW = datetime(2026, 12, 20, 10, 0, 0)
 TRACE_TTL = timedelta(minutes=15)
+
+# Every write endpoint accepts these switch modes. "error" is applied before anything happens.
+WRITE_MODES = ("timeout_after_commit", "price_move", "sold_out")
 
 
 @dataclass
@@ -28,9 +32,10 @@ class Trace:
 class FailSwitch:
     """Makes the next matching call fail in a chosen way.
 
-    modes: "timeout_after_commit" (the call succeeds inside TBO but the response never arrives),
-    "error" (HTTP 500 before anything happens), "price_move" (PreBook/FareQuote returns a new price),
-    "sold_out" (Book fails, nothing left), "cancel_flight" is set through /sim/cancel-flight instead.
+    modes: "error" (HTTP 500 before anything happens), "timeout_after_commit" (the call succeeds inside TBO
+    but the caller gets HTTP 504 instead of the answer), "price_move" (the price changed: FareQuote/PreBook
+    return the new price, Book/Ticket refuse with IsPriceChanged), "sold_out" (nothing left to sell).
+    Flight cancellations are set through /sim/cancel-flight instead.
     """
 
     endpoint: str
@@ -41,20 +46,43 @@ class FailSwitch:
 
 class MockState:
     def __init__(self) -> None:
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self.reset()
 
     def reset(self) -> None:
-        with getattr(self, "_lock", threading.Lock()):
+        with self._lock:
             self.now: datetime = DEFAULT_NOW
             self.tokens: dict[str, datetime] = {}
             self.traces: dict[str, Trace] = {}
             self.fail_switches: list[FailSwitch] = []
-            self.price_moves: dict[str, int] = {}  # booking code or result index -> INR delta
+            self.price_moves: dict[str, int] = {}  # booking code or flight key -> INR delta
             self.cancelled_flights: set[str] = set()  # "6E2134@2027-01-14"
-            self.bookings: dict[str, dict[str, Any]] = {}
-            self.change_requests: dict[str, dict[str, Any]] = {}
+            self.bookings: dict[str, dict[str, Any]] = {}  # air, by str(BookingId)
+            self.hotel_bookings: dict[str, dict[str, Any]] = {}  # by ConfirmationNumber
+            self.transfer_bookings: dict[str, dict[str, Any]] = {}  # by BookingId
+            self.change_requests: dict[str, dict[str, Any]] = {}  # by str(ChangeRequestId)
+            self.seats_sold: dict[str, int] = {}  # flight key -> seats held or ticketed
+            self.rooms_sold: dict[str, int] = {}  # "hotel!room!night" -> rooms booked
             self.calls: list[dict[str, Any]] = []
+            self._seq: dict[str, int] = {}
+
+    # ids -------------------------------------------------------------------
+    def next_id(self, kind: str, start: int) -> int:
+        """Deterministic ids so every demo take shows the same booking numbers."""
+        with self._lock:
+            n = self._seq.get(kind, start - 1) + 1
+            self._seq[kind] = n
+            return n
+
+    @staticmethod
+    def code(seed: str, length: int = 6) -> str:
+        alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+        h = int(hashlib.sha256(seed.encode()).hexdigest(), 16)
+        out = []
+        for _ in range(length):
+            h, r = divmod(h, len(alphabet))
+            out.append(alphabet[r])
+        return "".join(out)
 
     # clock -----------------------------------------------------------------
     def advance(self, minutes: int) -> datetime:

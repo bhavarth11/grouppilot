@@ -5,6 +5,14 @@ Real limits modelled here:
 - A group "block" is many separate bookings, each with its own cancellation policy and deadline.
 - PreBook re-validates the price; it can come back different from Search.
 - Refundable and non-refundable rate plans for every room type.
+- Book must carry the TotalFare PreBook returned; if the price moved since, Book is refused.
+- TBO has no idempotency keys: a second Book with the same references makes a second booking. After a timeout,
+  look it up with BookingDetail (by our BookingReferenceId) before retrying.
+- Cancel charges by the CancelPolicies the room was sold with, at the time of the cancel.
+- Each hotel sells a fixed number of rooms of each type per night.
+
+Our own approximations: status codes other than 200/201 on the write side are ours (404 not found, 409 price
+changed, 410 sold out, 422 bad request), and BookingDetail also accepts ClientReferenceId.
 """
 
 from __future__ import annotations
@@ -15,7 +23,7 @@ from typing import Any
 from fastapi import APIRouter, Body
 
 from . import inventory as inv
-from .common import NOT_BUILT, hotel_error, maybe_fail
+from .common import hotel_error, maybe_fail, timeout_after_commit, write_switch
 from .state import STATE
 
 router = APIRouter(prefix="/TBOHolidays_HotelAPI")
@@ -126,7 +134,8 @@ def search(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
             continue
         offers = []
         for r in h.rooms:
-            if rooms > r.rooms or any(int(p.get("Adults", 2)) > r.max_adults for p in pax_rooms):
+            left = rooms_left({"room": r.code, "check_in": ci, "check_out": co}, h, r)
+            if rooms > left or any(int(p.get("Adults", 2)) > r.max_adults for p in pax_rooms):
                 continue
             for plan in ("R",) if refundable_only else ("R", "N"):
                 offers.append(room_offer(h, r, plan, ci, co, rooms))
@@ -152,7 +161,7 @@ def prebook(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     sw = STATE.take_switch("Hotel.PreBook", modes=("price_move",))
     if sw:
         delta += sw.amount
-    if STATE.take_switch("Hotel.PreBook", modes=("sold_out",)):
+    if STATE.take_switch("Hotel.PreBook", modes=("sold_out",)) or rooms_left(parsed, h, r) < parsed["rooms"]:
         return hotel_error(201, "Room no longer available")
     offer = room_offer(h, r, parsed["plan"], parsed["check_in"], parsed["check_out"], parsed["rooms"], delta)
     return {"Status": OK, "HotelResult": [{"HotelCode": h.code, "Currency": "INR", "Rooms": [offer]}],
@@ -160,19 +169,126 @@ def prebook(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
             "ValidationInfo": {"PanMandatory": False, "PassportMandatory": False, "SamePaxNameAllowed": True}}
 
 
+def _room_nights(code: dict[str, Any], h: inv.HotelTemplate) -> list[str]:
+    return [f"{h.code}!{code['room']}!{n.isoformat()}" for n in _nights(code["check_in"], code["check_out"])]
+
+
+def rooms_left(code: dict[str, Any], h: inv.HotelTemplate, r: inv.RoomTemplate) -> int:
+    return min(r.rooms - STATE.rooms_sold.get(k, 0) for k in _room_nights(code, h))
+
+
+def _parse_fmt(s: str) -> datetime:
+    return datetime.strptime(s, "%d-%m-%Y %H:%M:%S")
+
+
+def cancel_charge(b: dict[str, Any]) -> int:
+    """The charge for cancelling now, from the policy in force: the last one whose FromDate has passed."""
+    in_force = [p for p in b["CancelPolicies"] if _parse_fmt(p["FromDate"]) <= STATE.now]
+    if not in_force:
+        return 0
+    p = max(in_force, key=lambda x: _parse_fmt(x["FromDate"]))
+    if p["ChargeType"] == "Fixed":
+        return min(int(p["CancellationCharge"]), int(b["TotalFare"]))
+    return int(round(b["TotalFare"] * float(p["CancellationCharge"]) / 100))
+
+
+def _detail(b: dict[str, Any]) -> dict[str, Any]:
+    return {k: b[k] for k in (
+        "ConfirmationNumber", "BookingId", "BookingReferenceId", "ClientReferenceId", "BookingStatus", "HotelCode",
+        "HotelName", "BookingCode", "RoomName", "NoOfRooms", "CheckIn", "CheckOut", "TotalFare", "TotalTax",
+        "IsRefundable", "CancelPolicies", "LastCancellationDeadline", "CustomerDetails", "BookingDate",
+        "CancellationCharge", "RefundAmount",
+    )}
+
+
 @router.post("/Book")
 def book(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
+    """Books a BookingCode at the TotalFare PreBook returned. One CustomerDetails entry per room."""
     STATE.log_call("Hotel.Book", body)
-    return hotel_error(501, f"Book: {NOT_BUILT}")
+    sw = write_switch("Hotel.Book")
+    code = body.get("BookingCode", "")
+    parsed = parse_booking_code(code)
+    h = inv.hotel_by_code(parsed["hotel"]) if parsed else None
+    r = next((x for x in h.rooms if x.code == parsed["room"]), None) if h else None
+    if not parsed or h is None or r is None:
+        return hotel_error(422, "Invalid BookingCode")
+    customers = body.get("CustomerDetails") or []
+    if len(customers) != parsed["rooms"]:
+        return hotel_error(422, f"CustomerDetails must have one entry per room ({parsed['rooms']})")
+    for room in customers:
+        names = room.get("CustomerNames") or []
+        if not names or not all(n.get("FirstName") and n.get("LastName") for n in names):
+            return hotel_error(422, "Every room needs at least one guest with FirstName and LastName")
+    if not body.get("BookingReferenceId") and not body.get("ClientReferenceId"):
+        return hotel_error(422, "BookingReferenceId or ClientReferenceId is required")
+    if (sw and sw.mode == "sold_out") or rooms_left(parsed, h, r) < parsed["rooms"]:
+        return hotel_error(410, "Room no longer available")
+    delta = STATE.price_moves.get(code, 0) + (sw.amount if sw and sw.mode == "price_move" else 0)
+    offer = room_offer(h, r, parsed["plan"], parsed["check_in"], parsed["check_out"], parsed["rooms"], delta)
+    sent = body.get("TotalFare")
+    if sent is None or abs(float(sent) - offer["TotalFare"]) > 0.5:
+        return {"Status": {"Code": 409, "Description": "Price has changed. Call PreBook again."},
+                "IsPriceChanged": True, "TotalFare": offer["TotalFare"]}
+    n = STATE.next_id("hotel.booking", 3_200_001)
+    conf = f"TBOH{n}"
+    b = {
+        "ConfirmationNumber": conf, "BookingId": n, "BookingReferenceId": body.get("BookingReferenceId"),
+        "ClientReferenceId": body.get("ClientReferenceId"), "BookingStatus": "Confirmed", "HotelCode": h.code,
+        "HotelName": h.name, "BookingCode": code, "RoomName": r.name, "NoOfRooms": parsed["rooms"],
+        "CheckIn": parsed["check_in"].isoformat(), "CheckOut": parsed["check_out"].isoformat(),
+        "TotalFare": offer["TotalFare"], "TotalTax": offer["TotalTax"], "IsRefundable": offer["IsRefundable"],
+        "CancelPolicies": offer["CancelPolicies"], "LastCancellationDeadline": offer["LastCancellationDeadline"],
+        "CustomerDetails": customers, "BookingDate": STATE.now.isoformat(),
+        "CancellationCharge": None, "RefundAmount": None,
+    }
+    STATE.hotel_bookings[conf] = b
+    for k in _room_nights(parsed, h):
+        STATE.rooms_sold[k] = STATE.rooms_sold.get(k, 0) + parsed["rooms"]
+    timeout_after_commit("Hotel.Book", sw)
+    return {"Status": OK, "ConfirmationNumber": conf, "BookingId": n, "BookingReferenceId": b["BookingReferenceId"],
+            "ClientReferenceId": b["ClientReferenceId"], "BookingStatus": "Confirmed", "TotalFare": b["TotalFare"],
+            "IsPriceChanged": False}
+
+
+def _find(body: dict[str, Any]) -> dict[str, Any] | None:
+    if body.get("ConfirmationNumber"):
+        return STATE.hotel_bookings.get(body["ConfirmationNumber"])
+    for field in ("BookingReferenceId", "ClientReferenceId"):
+        if body.get(field):
+            hits = [b for b in STATE.hotel_bookings.values() if b[field] == body[field]]
+            return hits[-1] if hits else None
+    return None
 
 
 @router.post("/BookingDetail")
 def booking_detail(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     STATE.log_call("Hotel.BookingDetail", body)
-    return hotel_error(501, f"BookingDetail: {NOT_BUILT}")
+    maybe_fail("Hotel.BookingDetail")
+    b = _find(body)
+    if b is None:
+        return hotel_error(404, "No booking found")
+    return {"Status": OK, "BookingDetail": _detail(b)}
 
 
 @router.post("/Cancel")
 def cancel(body: dict[str, Any] = Body(...)) -> dict[str, Any]:
     STATE.log_call("Hotel.Cancel", body)
-    return hotel_error(501, f"Cancel: {NOT_BUILT}")
+    sw = write_switch("Hotel.Cancel")
+    b = _find({"ConfirmationNumber": body.get("ConfirmationNumber")})
+    if b is None:
+        return hotel_error(404, "No booking found")
+    if b["BookingStatus"] == "Cancelled":
+        return hotel_error(422, "Booking is already cancelled")
+    charge = cancel_charge(b)
+    b["BookingStatus"] = "Cancelled"
+    b["CancellationCharge"] = charge
+    b["RefundAmount"] = round(b["TotalFare"] - charge, 2)
+    b["CancelledAt"] = STATE.now.isoformat()
+    parsed = parse_booking_code(b["BookingCode"])
+    h = inv.hotel_by_code(b["HotelCode"])
+    if parsed and h:
+        for k in _room_nights(parsed, h):
+            STATE.rooms_sold[k] = max(0, STATE.rooms_sold.get(k, 0) - parsed["rooms"])
+    timeout_after_commit("Hotel.Cancel", sw)
+    return {"Status": OK, "ConfirmationNumber": b["ConfirmationNumber"], "BookingStatus": "Cancelled",
+            "CancellationCharge": charge, "RefundAmount": b["RefundAmount"]}
