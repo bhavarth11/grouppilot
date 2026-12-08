@@ -1,5 +1,5 @@
 # Local dev without Docker. Needs uv and Node 22.
-.PHONY: setup seed mock api web test lint contracts demo
+.PHONY: setup seed mock api web test lint contracts demo mcp
 
 setup:
 	uv sync
@@ -25,6 +25,10 @@ lint:
 
 contracts:
 	uv run python scripts/export_contracts.py
+
+# GroupPilot's read and propose tools for other bots, over stdio. Approvals still happen only in the web app.
+mcp:
+	uv run python -m grouppilot.mcp
 
 # Reset the mock and reload both trips: run before every demo take.
 demo:

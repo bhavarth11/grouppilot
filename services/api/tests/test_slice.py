@@ -1,4 +1,4 @@
-"""The thin slice, end to end over HTTP: chat to a priced multi-product quote, propose, preview, approve."""
+"""The core, end to end over HTTP: chat to a priced multi-product quote, propose, preview, approve, execute."""
 
 from __future__ import annotations
 
@@ -31,13 +31,16 @@ def test_chat_to_quote_to_approval(api):
     assert tok["token"].startswith("v1.")
     assert api.post(f"/changes/{change_id}/approve", json={}).status_code == 409  # already approved
     assert api.post(f"/changes/{change_id}/execute", json={"token": "v1.bad.sig"}).status_code == 409
-    # A valid token executing successfully is covered by the safe write layer's reliability suite; the
-    # lead adds the end-to-end execute assertion here once that lands on main.
+    r = api.post(f"/changes/{change_id}/execute", json={"token": tok["token"]})
+    assert r.status_code == 200 and r.json()["status"] == "done", r.json()
+    again = api.post(f"/changes/{change_id}/execute", json={"token": tok["token"]}).json()
+    assert again["status"] == "done" and again["repeat"] is True  # a double click reports, never re-books
+    assert api.get(f"/trips/{TRIP}").json()["version"] > pv["diff"]["base_version"]
 
     chat = api.get(f"/trips/{TRIP}/copilot").json()
     assert len(chat["messages"]) == 4
     audit = api.get("/ops/audit", params={"trip_id": TRIP}).json()
-    assert {"change.proposed", "change.approved", "change.token_rejected"} <= {a["action"] for a in audit}
+    assert {"change.proposed", "change.approved", "change.token_rejected", "change.done"} <= {a["action"] for a in audit}
 
 
 def test_kill_switch_blocks_approval(api):
