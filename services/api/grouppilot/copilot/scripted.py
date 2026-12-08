@@ -14,6 +14,11 @@ from ..core.money import inr
 from ..tools import registry
 
 BOOK_WORDS = re.compile(r"\b(book|propose|go ahead|confirm)\b", re.I)
+MOVE_GROUP = re.compile(r"\bmove (?:the )?([a-z]+) (?:group|people|team|travellers|guests) (?:to|onto) (?:the )?"
+                        r"(.+?)(?: flight| one)?[.!]?$", re.I)
+SINGLE_ROOM = re.compile(r"\bsingle[- ]room\b.*?\bfor ([a-z]+)", re.I)
+CITIES = {"delhi": "DEL", "new delhi": "DEL", "mumbai": "BOM", "bombay": "BOM", "bengaluru": "BLR",
+          "bangalore": "BLR", "goa": "GOI", "udaipur": "UDR", "jaipur": "JAI"}
 
 
 def _call(ctx: registry.ToolContext, on_step: Any, name: str, **args: Any) -> registry.ToolResult:
@@ -137,11 +142,109 @@ def propose(ctx: registry.ToolContext, on_step: Any) -> str:
             "Review it in the change panel and approve when you're happy. Nothing is booked until then.")
 
 
+def _draft(ctx: registry.ToolContext) -> dict[str, Any] | None:
+    q = (ctx.session.query(m.Quote).filter_by(trip_id=ctx.trip_id, status="draft")
+         .order_by(m.Quote.created_at.desc(), m.Quote.id.desc()).first())
+    return q.data if q else None
+
+
+def _option(ctx: registry.ToolContext, option_id: str) -> dict[str, Any]:
+    row = ctx.session.query(m.SearchOption).filter_by(trip_id=ctx.trip_id, option_id=option_id).one()
+    return row.data
+
+
+def _revised(r: dict[str, Any], lead: str) -> str:
+    sign = lambda x: ("+" if x >= 0 else "-") + inr(abs(x) * 100)  # noqa: E731
+    lines = [lead, "", f"New total {inr(r['total_inr'] * 100)} ({sign(r['total_change_inr'])}), "
+                       f"{inr(r['per_head_inr'] * 100)} a head ({sign(r['per_head_change_inr'])})."]
+    if r["payer_changes"]:
+        lines.append("Who pays more or less: " + "; ".join(f"{p['payer']} {sign(p['change_inr'])}"
+                                                           for p in r["payer_changes"][:4]) + ".")
+    fresh = [w for w in r["warnings"] if not w.startswith(("Low-cost", "TBO books"))]
+    if fresh:
+        lines += ["", "Watch out:", *[f"- {w}" for w in fresh]]
+    lines += ["", "Say \"book it\" when you're happy. Nothing is booked until you approve."]
+    return "\n".join(lines)
+
+
+def move_group(ctx: registry.ToolContext, on_step: Any, city: str, target: str) -> str:
+    draft = _draft(ctx)
+    if draft is None:
+        return "There's no quote to change yet. Ask me to plan the trip first."
+    trip = _call(ctx, on_step, "get_trip", trip_id=ctx.trip_id).data
+    code = CITIES.get(city.lower(), city.upper())
+    if code not in trip["by_origin"]:
+        return f"No one on this trip flies from {city}. Groups: {', '.join(trip['by_origin'])}."
+    home = re.search(r"\b(back|return|home)\b", target, re.I) is not None
+    target = re.sub(r"\b(back|return|home|flight)\b", "", target, flags=re.I).strip()
+    dest = trip["destination"]
+    orig, to, day = (dest, code, trip["end_date"]) if home else (code, dest, trip["start_date"])
+    current = next((ln["option_id"] for ln in draft["lines"] if ln["product"] == "air"
+                    and _option(ctx, ln["option_id"])["origin"] == orig
+                    and _option(ctx, ln["option_id"])["destination"] == to), None)
+    if current is None:
+        return f"The quote has no {orig} to {to} flight to swap."
+    arrive_by = trip["must_arrive_by"][11:16] if trip.get("must_arrive_by") and not home else None
+    opts = _call(ctx, on_step, "search_flights", trip_id=ctx.trip_id, origin=orig, destination=to, date=day,
+                 pax=trip["by_origin"][code], arrive_by=arrive_by).data["options"]
+    want = target.lower()
+    pick = (next((o for o in opts if o["airline"].lower() == want), None)
+            or next((o for o in opts if o["flight"].lower().replace(" ", "") == want.replace(" ", "")), None)
+            or next((o for o in opts if want and want in o["airline"].lower()), None))
+    if pick is None:
+        shown = ", ".join(f"{o['flight']} ({o['airline']}, {o['departs']})" for o in opts)
+        return f"I couldn't find a {target} flight from {orig} to {to} on that day. Options: {shown}."
+    r = _call(ctx, on_step, "revise_quote", trip_id=ctx.trip_id,
+              move=[{"from_option_id": current, "to_option_id": pick["option_id"], "travellers": f"origin:{code}"}]
+              ).data
+    hold = "It's a full-service fare, so it can be held until ticketing." if pick["can_hold"] else \
+        "It's a low-cost fare, so it can't be held."
+    lead = (f"Moved the {code} group ({trip['by_origin'][code]}) to {pick['flight']}, {pick['airline']}, "
+            f"leaving {pick['departs']} and landing {pick['arrives']}, at {inr(pick['per_pax_inr'] * 100)} a head. "
+            + hold)
+    return _revised(r, lead)
+
+
+def single_room(ctx: registry.ToolContext, on_step: Any, name: str) -> str:
+    draft = _draft(ctx)
+    if draft is None:
+        return "There's no quote to change yet. Ask me to plan the trip first."
+    found = _call(ctx, on_step, "find_travellers", trip_id=ctx.trip_id, query=name).data["travellers"]
+    if len(found) != 1:
+        names = ", ".join(t["name"] for t in found[:6])
+        return (f"I found {len(found)} travellers matching {name}" + (f": {names}" if names else "")
+                + ". Which one?")
+    t = found[0]
+    line = next((ln for ln in draft["lines"] if ln["product"] == "hotel" and t["id"] in ln["travellers"]), None)
+    if line is None:
+        return f"{t['name']} has no hotel room in the quote yet."
+    twin = _option(ctx, line["option_id"])
+    trip = _call(ctx, on_step, "get_trip", trip_id=ctx.trip_id).data
+    opts = _call(ctx, on_step, "search_hotels", trip_id=ctx.trip_id, city_code=trip["destination_city_code"],
+                 check_in=trip["start_date"], check_out=trip["end_date"], rooms=1, adults_per_room=1).data["options"]
+    same = [o for o in opts if o["hotel"] == twin["hotel_name"]] or opts
+    same = [o for o in same if o["refundable"]] or same
+    pick = (next((o for o in same if o["room"] == twin["room_name"]), None)
+            or min(same, key=lambda o: o["total_inr"]))
+    r = _call(ctx, on_step, "revise_quote", trip_id=ctx.trip_id,
+              move=[{"from_option_id": line["option_id"], "to_option_id": pick["option_id"], "travellers": t["id"],
+                     "is_topup": True}]).data
+    paid = next((p["change_inr"] for p in r["payer_changes"] if p["payer"] == t["household_payer"]), None)
+    lead = (f"{t['name']} now has a single {pick['room']} at {pick['hotel']}, as a top-up "
+            + (f"{t['household_payer']} pays ({inr(paid * 100)} with markup). " if paid else "they pay. ")
+            + "Their roommate keeps a twin room to themselves.")
+    return _revised(r, lead)
+
+
 def run(s: Session, trip_id: str, user_text: str, on_step: Any) -> str:
     ctx = registry.ToolContext(session=s, actor="copilot", trip_id=trip_id)
     try:
         if BOOK_WORDS.search(user_text):
             return propose(ctx, on_step)
+        if mv := MOVE_GROUP.search(user_text.strip()):
+            return move_group(ctx, on_step, mv.group(1), mv.group(2))
+        if sr := SINGLE_ROOM.search(user_text):
+            return single_room(ctx, on_step, sr.group(1))
         return plan_and_quote(ctx, on_step)
     except RuntimeError as e:
         return f"I hit a problem: {e}. Nothing was booked."

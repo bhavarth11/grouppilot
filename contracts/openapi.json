@@ -1085,6 +1085,56 @@
         ]
       }
     },
+    "/trips/{trip_id}/copilot/stream": {
+      "post": {
+        "operationId": "post_chat_stream_trips__trip_id__copilot_stream_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Post Chat Stream",
+        "tags": [
+          "copilot"
+        ]
+      }
+    },
     "/trips/{trip_id}/quote": {
       "get": {
         "operationId": "latest_quote_trips__trip_id__quote_get",
