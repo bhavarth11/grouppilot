@@ -45,3 +45,14 @@ def test_steps_carry_idempotency_keys_and_audit(api):
         assert all(st.idempotency_key == idempotency_key(cid, st.seq, st.op) for st in steps)
         actions = {a.action for a in s.query(m.AuditEntry).filter_by(change_id=cid)}
     assert {"change.executing", "step.done", "change.done"} <= actions
+
+
+def test_children_need_a_date_of_birth_to_ticket():
+    from grouppilot.safewrite.execute import StepFailed, _passengers
+
+    child = m.Traveller(id="c1", trip_id="t", household_id="h", origin="DEL",
+                        data={"full_name": "Aarav Sharma", "pax_type": "child"})
+    with pytest.raises(StepFailed, match="date of birth"):
+        _passengers([child], {})
+    child.data = {**child.data, "date_of_birth": "2018-05-02"}
+    assert _passengers([child], {})[0]["DateOfBirth"] == "2018-05-02"

@@ -427,9 +427,11 @@ def _transfer_book(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
     ctx.save(step, reference=ref)
     day = date.fromisoformat(str(opt.get("service_date") or ctx.trip.data.get("start_date"))[:10])
     pax = len(people) or int(opt["max_pax"])
-    # The quote keeps the vehicle, not the supplier code: find it again with a fresh search.
+    # Re-price with a fresh search before booking, matching the supplier code the quote kept.
+    code = ((opt.get("ref") or {}).get("raw") or {}).get("transfer_code")
     found = call(get_tbo().transfer_search, ctx.trip.data.get("destination_city_code", ""), day, pax)
-    match = next((r for r in found.get("TransferResult") or [] if r["Vehicle"] == opt["vehicle"]), None)
+    match = next((r for r in found.get("TransferResult") or []
+                  if (r.get("TransferCode") == code if code else r["Vehicle"] == opt["vehicle"])), None)
     if match is None:
         raise StepFailed(f"{opt['vehicle']} is no longer offered on {day:%d %b}")
     if _paise(match["Price"]["TotalFare"]) != int(opt["total_paise"]) and get_policy().get(
