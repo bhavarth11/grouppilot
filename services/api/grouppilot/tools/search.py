@@ -137,7 +137,8 @@ def search_transfers(ctx: ToolContext, args: SearchTransfersIn) -> ToolResult:
             option_id=_next_option_id(ctx.session, args.trip_id, "T"), service_date=args.date, vehicle=r["Vehicle"],
             vehicles=int(r["VehiclesNeeded"]), max_pax=int(r["MaxPax"]), total_paise=_paise(r["Price"]["TotalFare"]),
             cancellation=r.get("CancellationPolicy", ""),
-            ref=SupplierRef(trace_id=resp.get("TraceId"), result_index=r["ResultIndex"]),
+            ref=SupplierRef(trace_id=resp.get("TraceId"), result_index=r["ResultIndex"],
+                            raw={"transfer_code": r.get("TransferCode"), "per_vehicle": r["Price"].get("PerVehicle")}),
         )
         _save(ctx.session, args.trip_id, "transfer", opt)
         options.append(opt)

@@ -108,6 +108,20 @@
   },
   "Traveller": {
     "properties": {
+      "date_of_birth": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "description": "TBO needs it to ticket children and infants",
+        "title": "Date Of Birth"
+      },
       "full_name": {
         "title": "Full Name",
         "type": "string"
@@ -411,6 +425,20 @@
       },
       "Traveller": {
         "properties": {
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "TBO needs it to ticket children and infants",
+            "title": "Date Of Birth"
+          },
           "full_name": {
             "title": "Full Name",
             "type": "string"

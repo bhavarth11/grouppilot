@@ -62,3 +62,9 @@ def test_wedding_hosts_split(session):
     payers = {b["payer_id"] for b in row.data["by_payer"]}
     assert {"uw_pay_sharma", "uw_pay_mehta"} <= payers
     assert "unassigned" not in payers
+
+
+def test_transfer_options_keep_supplier_code(session):
+    service.chat(session, "trp_zenith_goa", "plan it")
+    t = session.query(m.SearchOption).filter_by(trip_id="trp_zenith_goa", product="transfer").first()
+    assert t.data["ref"]["raw"]["transfer_code"].startswith("GOI-")
