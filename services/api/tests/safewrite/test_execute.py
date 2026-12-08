@@ -56,3 +56,12 @@ def test_children_need_a_date_of_birth_to_ticket():
         _passengers([child], {})
     child.data = {**child.data, "date_of_birth": "2018-05-02"}
     assert _passengers([child], {})[0]["DateOfBirth"] == "2018-05-02"
+
+
+def test_audit_says_reconciled_not_booked_after_a_5xx(api):
+    cid = build_change(**LCC_MINI)
+    STATE.fail_switches.append(FailSwitch("Hotel.Book", "error"))
+    assert run(api, cid, approve(api, cid)).json()["status"] == "done"
+    with db.session_scope() as s:
+        rec = [a.detail for a in s.query(m.AuditEntry).filter_by(change_id=cid, action="step.reconciled")]
+    assert [r["outcome"] for r in rec] == ["reconciled: not booked, retrying"]
