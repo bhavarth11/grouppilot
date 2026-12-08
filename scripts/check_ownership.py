@@ -12,6 +12,10 @@ import re
 import subprocess
 import sys
 
+# Generated from code every owner changes (tool definitions, routes), so every PR may commit them.
+# The hand-written contracts and their *.schema.json exports stay with the lead.
+GENERATED_SHARED = ["contracts/tools.anthropic.json", "contracts/openapi.json"]
+
 OWNERS: dict[str, list[str]] = {
     "safe": [
         "services/tbo_mock/*",
@@ -21,6 +25,7 @@ OWNERS: dict[str, list[str]] = {
         "services/api/tests/reliability/*",
         "policy/*",
         "docs/workstreams/builder-1-*",
+        *GENERATED_SHARED,
     ],
     "copilot": [
         "services/api/grouppilot/copilot/*",
@@ -30,6 +35,7 @@ OWNERS: dict[str, list[str]] = {
         "web/*",
         "seeds/*",
         "docs/workstreams/builder-2-*",
+        *GENERATED_SHARED,
     ],
     "lead": ["*"],
 }
