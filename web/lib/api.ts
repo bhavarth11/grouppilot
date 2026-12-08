@@ -72,6 +72,9 @@ export type Preview = {
     summary: string;
     ops: Op[];
     total_charge_paise: number;
+    total_refund_paise: number;
+    before: string[];
+    after: string[];
     deadlines: { what: string; at: string }[];
   };
   checks: Check[];

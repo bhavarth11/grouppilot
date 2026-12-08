@@ -59,6 +59,10 @@ export function toolLabel(tool: string, input: Record<string, unknown>): string 
       return "Re-pricing the quote";
     case "find_travellers":
       return `Looking up ${i.query ?? "travellers"}`;
+    case "find_disruptions":
+      return "Checking the booked flights with TBO";
+    case "propose_rebooking":
+      return "Working out the rebooking";
     case "propose_booking":
       return "Preparing the booking for your approval";
     default:

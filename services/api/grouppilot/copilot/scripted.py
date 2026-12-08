@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import math
 import re
+from datetime import date
 from typing import Any
 
 from sqlalchemy.orm import Session
@@ -16,6 +17,8 @@ from ..tools import registry
 BOOK_WORDS = re.compile(r"\b(book|propose|go ahead|confirm)\b", re.I)
 MOVE_GROUP = re.compile(r"\bmove (?:the )?([a-z]+) (?:group|people|team|travellers|guests) (?:to|onto) (?:the )?"
                         r"(.+?)(?: flight| one)?[.!]?$", re.I)
+DISRUPTED = re.compile(r"\b(cancell?ed|disrupt\w*|grounded|called off)\b", re.I)
+FLIGHT_NO = re.compile(r"\b([A-Z0-9]{2}) ?(\d{3,4})\b")
 SINGLE_ROOM = re.compile(r"\bsingle[- ]room\b.*?\bfor ([a-z]+)", re.I)
 CITIES = {"delhi": "DEL", "new delhi": "DEL", "mumbai": "BOM", "bombay": "BOM", "bengaluru": "BLR",
           "bangalore": "BLR", "goa": "GOI", "udaipur": "UDR", "jaipur": "JAI"}
@@ -236,9 +239,73 @@ def single_room(ctx: registry.ToolContext, on_step: Any, name: str) -> str:
     return _revised(r, lead)
 
 
+def _open_rebooking(ctx: registry.ToolContext) -> m.Change | None:
+    return (ctx.session.query(m.Change).filter_by(trip_id=ctx.trip_id, kind="disruption_rebook", status="proposed")
+            .order_by(m.Change.created_at.desc()).first())
+
+
+def disruption(ctx: registry.ToolContext, on_step: Any, user_text: str) -> str:
+    """An airline cancelled a flight: find it, propose the rebooking, and explain it. If the agent names one of
+    the listed flights, propose that one instead."""
+    found = _call(ctx, on_step, "find_disruptions", trip_id=ctx.trip_id).data
+    if not found["count"]:
+        return ("TBO shows no cancelled flights on this trip's bookings. If the airline told you first, it can "
+                "take a few minutes to show at TBO. Ask me again shortly.")
+    r = _call(ctx, on_step, "propose_rebooking", trip_id=ctx.trip_id).data
+    wanted = {f"{a}{n}" for a, n in FLIGHT_NO.findall(user_text.upper())}
+    cancelled = {a["flight"].replace(" ", "") for a in found["affected"]}
+    choose = {}
+    for f in r["flights"]:
+        pick = next((o for o in f["options"] if o["flight"].replace(" ", "") in wanted - cancelled), None)
+        if pick and pick["option_id"] != f["picked"]:
+            choose[f["cancelled_option_id"]] = pick["option_id"]
+    if choose:
+        r = _call(ctx, on_step, "propose_rebooking", trip_id=ctx.trip_id, choose=choose).data
+    return _rebooking_reply(ctx, found, r)
+
+
+def _day(iso: str) -> str:
+    return f"{date.fromisoformat(iso[:10]):%d %b}"
+
+
+def _rebooking_reply(ctx: registry.ToolContext, found: dict[str, Any], r: dict[str, Any]) -> str:
+    names = {p.id: p.data["name"] for p in ctx.session.query(m.Payer).filter_by(trip_id=ctx.trip_id)}
+    lines = []
+    for a in found["affected"]:
+        lines.append(f"{a['flight']} {a['route']} on {_day(a['date'])} is cancelled by the airline: "
+                     f"{len(a['travellers'])} travellers on PNR {a['pnr']} ({a['status']}).")
+    lines.append("")
+    for f in r["flights"]:
+        pick = next(o for o in f["options"] if o["option_id"] == f["picked"])
+        kind = "low-cost, ticketed once paid" if pick["low_cost"] else "full-service, held first"
+        lines.append(f"I'd move the {f['travellers']} on {f['cancelled']} to {pick['flight']}, leaving "
+                     f"{pick['departs']} and landing {pick['arrives']} on {_day(pick['date'])}, at "
+                     f"{inr(pick['per_pax_inr'] * 100)} a head ({kind}).")
+        others = [o for o in f["options"] if o["option_id"] != f["picked"]]
+        if others:
+            lines.append("Other options: " + "; ".join(
+                f"{o['flight']} at {o['departs']}, lands {o['arrives']}, {inr(o['per_pax_inr'] * 100)} a head"
+                for o in others) + ". Name one and I'll switch.")
+    lines += ["", f"Refunds: {inr(r['total_refund_inr'] * 100)}, through a change request with the airline at no "
+                  f"charge. New fares: {inr(r['total_charge_inr'] * 100)}."]
+    if r.get("net_by_payer"):
+        def net(v: str) -> str:
+            return f"gets {v.lstrip('-')} back" if v.startswith("-") else f"pays {v} more"
+
+        lines.append("Net for each payer: " + "; ".join(f"{names.get(p, p)} {net(v)}" for p, v in
+                                                       list(r["net_by_payer"].items())[:4]) + ".")
+    lines += [f"- {a}" for a in r["after"]]
+    final = sum(1 for x in r["steps"] if x.endswith("(can't be undone)"))
+    lines += ["", f"The change has {len(r['steps'])} steps; {final} can't be undone and run last. Review it in the "
+                  "change panel and approve when you're happy. Nothing changes until you approve."]
+    return "\n".join(lines)
+
+
 def run(s: Session, trip_id: str, user_text: str, on_step: Any) -> str:
     ctx = registry.ToolContext(session=s, actor="copilot", trip_id=trip_id)
     try:
+        if DISRUPTED.search(user_text) or (FLIGHT_NO.search(user_text.upper()) and _open_rebooking(ctx)):
+            return disruption(ctx, on_step, user_text)
         if BOOK_WORDS.search(user_text):
             return propose(ctx, on_step)
         if mv := MOVE_GROUP.search(user_text.strip()):

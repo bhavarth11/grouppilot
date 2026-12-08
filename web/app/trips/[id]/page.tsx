@@ -23,6 +23,8 @@ type ChatState = { mode: string; messages: ChatMessage[]; steps: Step[] };
 // The turn in progress, built from streamed events: finished steps, the tool running now, and notes.
 type LiveTurn = { text: string; steps: Step[]; running: string | null; notes: string[] };
 
+// Tools that create a change for the agent to approve: their step summary names the change id.
+const PROPOSERS = ["propose_booking", "propose_rebooking"];
 const CITY: Record<string, string> = { DEL: "Delhi", BOM: "Mumbai", BLR: "Bengaluru" };
 
 export default function TripPage() {
@@ -101,9 +103,9 @@ export default function TripPage() {
             setNote(e.data.detail);
             break;
           case "reply": {
-            const proposed = e.data.steps.find((x) => x.tool === "propose_booking" && x.ok);
-            if (proposed) {
-              const changeId = proposed.summary.split(" ")[2];
+            const proposed = e.data.steps.find((x) => PROPOSERS.includes(x.tool) && x.ok);
+            const changeId = proposed?.summary.match(/chg_[0-9a-f]+/)?.[0];
+            if (changeId) {
               setPreview(await api<Preview>(`/changes/${changeId}`));
             }
             break;
@@ -253,7 +255,16 @@ export default function TripPage() {
         {preview && (
           <>
             <h2>Change to approve</h2>
-            <p>{preview.diff.summary}: <b>{inr(preview.diff.total_charge_paise)}</b></p>
+            <p>
+              {preview.diff.summary}: <b>{inr(preview.diff.total_charge_paise)}</b>
+              {preview.diff.total_refund_paise > 0 && <> · refunds <b>{inr(preview.diff.total_refund_paise)}</b></>}
+            </p>
+            {preview.diff.before.length > 0 && (
+              <ul className="small">
+                {preview.diff.before.map((x) => <li key={x} className="muted">{x}</li>)}
+                {preview.diff.after.map((x) => <li key={x}>{x}</li>)}
+              </ul>
+            )}
             <ol>
               {preview.diff.ops.map((o) => (
                 <li key={o.seq} className={o.reversible ? "" : "warn"}>{o.params.label ?? o.op}</li>

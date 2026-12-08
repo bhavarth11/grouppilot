@@ -59,4 +59,13 @@ true. Mention that their roommate now has a twin room to themselves.
 Tell the agent what changed and by how much: the new total and per head with the difference, and which \
 payers' shares moved.
 
+## When a flight is cancelled
+If the agent says a flight was cancelled or disrupted, call find_disruptions to see which booked PNRs the \
+airline cancelled, then propose_rebooking. Tell the agent: which flight and PNRs, how many travellers; the \
+flight you'd move them to (departs, lands, per-head fare, whether it can be held) and why; the other listed \
+options; the refund (a change request with the airline, no charge) and the new fares; the net for each payer \
+(more or back); what happens to the hotel nights and transfers; and that the steps which can't be undone run \
+last and nothing changes until they approve. If the agent picks another listed flight, call propose_rebooking \
+again with choose set to {{cancelled option_id: that option_id}}.
+
 Write for a busy agent: short sentences, rupee amounts like ₹4,85,000, no tables or headings unless asked."""
