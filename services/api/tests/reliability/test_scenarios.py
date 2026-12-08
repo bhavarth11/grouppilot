@@ -1,7 +1,9 @@
 """The 15 reliability scenarios for safe execution (docs/workstreams/builder-1-safe-write.md).
 
 Each one drives the real API and the in-process mock TBO, then checks three things: the change's end state,
-what is really booked inside the mock, and the money posted to the ledger.
+what is really booked inside the mock, and the money posted to the ledger. Every scenario runs twice: on a
+small Mumbai-only change ("mini") and on the whole Zenith trip ("full": 28 travellers, 8 PNRs), the trip the
+demo shows.
 """
 
 from __future__ import annotations
@@ -9,7 +11,7 @@ from __future__ import annotations
 from datetime import timedelta
 
 import pytest
-from safewrite.helpers import FSC_MINI, LCC_MINI, approve, build_change, no_sleep, ops, propose, run
+from safewrite.helpers import approve, make, no_sleep, ops, run
 
 from grouppilot.core import db
 from grouppilot.core import models as m
@@ -21,6 +23,15 @@ from tbo_mock.state import STATE, FailSwitch
 @pytest.fixture(autouse=True)
 def _fast(monkeypatch):
     no_sleep(monkeypatch)
+
+
+@pytest.fixture(params=["mini", "full"])
+def scale(request) -> str:
+    return request.param
+
+
+def tickets(api, cid: str) -> list[dict]:
+    return [o for o in ops(api, cid) if o["op"] == "air.ticket"]
 
 
 def arm(endpoint: str, mode: str, times: int = 1, amount: int = 0) -> None:
@@ -57,8 +68,9 @@ def wrap_handler(monkeypatch, op: str, before) -> None:
 
 
 # 1 ---------------------------------------------------------------------------------------------------------
-def test_01_happy_path(api):
-    cid = propose(api)
+@pytest.mark.parametrize("kind", ["lcc", "fsc"])
+def test_01_happy_path(api, scale, kind):
+    cid = make(api, kind, scale)
     v = trip_version()
     r = run(api, cid, approve(api, cid)).json()
     assert r["status"] == "done", r
@@ -66,8 +78,10 @@ def test_01_happy_path(api):
     assert trip_version() == v + 1
     pv = api.get(f"/changes/{cid}").json()["diff"]
     assert sum(li.amount_paise for li in ledger(cid)) == pv["total_charge_paise"]
-    tickets = [o for o in pv["ops"] if o["op"] == "air.ticket"]
-    assert len(live("air")) == len(tickets) and len(live("hotel")) == 1
+    assert len(live("air")) == len(tickets(api, cid)) and len(live("hotel")) == 1
+    seats = sum(len(b["Passengers"]) for b in live("air"))
+    assert seats == sum(len(t["params"]["travellers"]) for t in tickets(api, cid))
+    assert all(b["Status"] == "Ticketed" for b in live("air"))
     with db.session_scope() as s:
         trip = s.get(m.Trip, "trp_zenith_goa")
         quote = s.get(m.Quote, pv["ops"][-1]["params"]["quote_id"])
@@ -76,8 +90,8 @@ def test_01_happy_path(api):
 
 
 # 2 ---------------------------------------------------------------------------------------------------------
-def test_02_hotel_price_moves_at_prebook(api):
-    cid = build_change(**FSC_MINI)
+def test_02_hotel_price_moves_at_prebook(api, scale):
+    cid = make(api, "fsc", scale)
     tok = approve(api, cid)
     arm("Hotel.PreBook", "price_move", amount=2400)
     r = run(api, cid, tok).json()
@@ -88,8 +102,8 @@ def test_02_hotel_price_moves_at_prebook(api):
 
 
 # 3 ---------------------------------------------------------------------------------------------------------
-def test_03_lcc_ticket_fails_after_hotel_booked(api):
-    cid = build_change(**LCC_MINI)
+def test_03_lcc_ticket_fails_after_hotel_booked(api, scale):
+    cid = make(api, "lcc", scale)
     arm("Air.Ticket", "error", times=5)
     r = run(api, cid, approve(api, cid)).json()
     assert r["status"] == "rolled_back", r
@@ -104,19 +118,19 @@ def test_03_lcc_ticket_fails_after_hotel_booked(api):
 
 
 # 4 ---------------------------------------------------------------------------------------------------------
-def test_04_timeout_after_commit_on_ticket_reconciles(api):
-    cid = build_change(**LCC_MINI)
+def test_04_timeout_after_commit_on_ticket_reconciles(api, scale):
+    cid = make(api, "lcc", scale)
     arm("Air.Ticket", "timeout_after_commit")
     r = run(api, cid, approve(api, cid)).json()
     assert r["status"] == "done", r
     first = next(st for st in r["steps"] if st["op"] == "air.ticket")
     assert first["result"]["reconciled"] is True and first["attempts"] == 1
-    assert len(live("air")) == 2  # two PNRs, no double ticket
+    assert len(live("air")) == len(tickets(api, cid))  # one booking per PNR: no double ticket
 
 
 # 5 ---------------------------------------------------------------------------------------------------------
-def test_05_token_for_an_edited_diff(api):
-    cid = build_change(**LCC_MINI)
+def test_05_token_for_an_edited_diff(api, scale):
+    cid = make(api, "lcc", scale)
     tok = approve(api, cid)
     with db.session_scope() as s:
         row = s.get(m.Change, cid)
@@ -129,8 +143,8 @@ def test_05_token_for_an_edited_diff(api):
 
 
 # 6 ---------------------------------------------------------------------------------------------------------
-def test_06_expired_token(api, monkeypatch):
-    cid = build_change(**LCC_MINI)
+def test_06_expired_token(api, monkeypatch, scale):
+    cid = make(api, "lcc", scale)
     tok = approve(api, cid)
     later = tokens._now() + timedelta(minutes=16)
     monkeypatch.setattr(tokens, "_now", lambda: later)
@@ -140,8 +154,8 @@ def test_06_expired_token(api, monkeypatch):
 
 
 # 7 ---------------------------------------------------------------------------------------------------------
-def test_07_trip_changed_after_approval(api):
-    cid = build_change(**LCC_MINI)
+def test_07_trip_changed_after_approval(api, scale):
+    cid = make(api, "lcc", scale)
     tok = approve(api, cid)
     with db.session_scope() as s:
         s.get(m.Trip, "trp_zenith_goa").version += 1
@@ -151,8 +165,8 @@ def test_07_trip_changed_after_approval(api):
 
 
 # 8 ---------------------------------------------------------------------------------------------------------
-def test_08_kill_switch_on(api):
-    cid = build_change(**LCC_MINI)
+def test_08_kill_switch_on(api, scale):
+    cid = make(api, "lcc", scale)
     tok = approve(api, cid)
     api.post("/ops/kill-switch", json={"enabled": True})
     r = run(api, cid, tok)
@@ -161,8 +175,8 @@ def test_08_kill_switch_on(api):
 
 
 # 9 ---------------------------------------------------------------------------------------------------------
-def test_09_same_execute_twice(api):
-    cid = build_change(**LCC_MINI)
+def test_09_same_execute_twice(api, scale):
+    cid = make(api, "lcc", scale)
     tok = approve(api, cid)
     first = run(api, cid, tok).json()
     calls = len(STATE.calls)
@@ -174,8 +188,8 @@ def test_09_same_execute_twice(api):
 
 
 # 10 --------------------------------------------------------------------------------------------------------
-def test_10_sold_out_at_book(api):
-    cid = build_change(**FSC_MINI)
+def test_10_sold_out_at_book(api, scale):
+    cid = make(api, "fsc", scale)
     arm("Hotel.Book", "sold_out")
     r = run(api, cid, approve(api, cid)).json()
     assert r["status"] == "rolled_back", r
@@ -185,8 +199,8 @@ def test_10_sold_out_at_book(api):
 
 
 # 11 --------------------------------------------------------------------------------------------------------
-def test_11_fsc_hold_expires_before_ticketing(api, monkeypatch):
-    cid = build_change(**FSC_MINI)
+def test_11_fsc_hold_expires_before_ticketing(api, monkeypatch, scale):
+    cid = make(api, "fsc", scale)
     tok = approve(api, cid)
 
     def slow_transfer(_i):  # the transfer step stalls past the fare's LastTicketDate
@@ -203,8 +217,8 @@ def test_11_fsc_hold_expires_before_ticketing(api, monkeypatch):
 
 
 # 12 --------------------------------------------------------------------------------------------------------
-def test_12_partial_pnr_failure(api, monkeypatch):
-    cid = build_change(**LCC_MINI)
+def test_12_partial_pnr_failure(api, monkeypatch, scale):
+    cid = make(api, "lcc", scale)
     tok = approve(api, cid)
     wrap_handler(monkeypatch, "air.ticket", lambda i: arm("Air.Ticket", "sold_out") if i == 2 else None)
     r = run(api, cid, tok).json()
@@ -223,8 +237,8 @@ def test_12_partial_pnr_failure(api, monkeypatch):
 
 
 # 13 --------------------------------------------------------------------------------------------------------
-def test_13_group_desk_request(api):
-    cid = build_change(flights=LCC_MINI["flights"], hotel=("Sea Breeze Resort Candolim", True, 16))
+def test_13_group_desk_request(api, scale):
+    cid = make(api, "fsc", scale, hotel=("Sea Breeze Resort Candolim", True, 16, "all"))
     assert "group_desk.request" in [o["op"] for o in ops(api, cid)]
     r = run(api, cid, approve(api, cid)).json()
     assert r["status"] == "done", r
@@ -234,10 +248,10 @@ def test_13_group_desk_request(api):
 
 
 # 14 --------------------------------------------------------------------------------------------------------
-def test_14_cancel_penalty_on_rollback(api):
+def test_14_cancel_penalty_on_rollback(api, scale):
     from datetime import datetime
-    STATE.now = datetime(2027, 1, 10, 9, 0)  # inside Sea Breeze's 7-day cancellation window
-    cid = build_change(**LCC_MINI)
+    STATE.now = datetime(2027, 1, 10, 9, 0)  # inside the hotels' free-cancellation windows
+    cid = make(api, "lcc", scale)
     arm("Air.Ticket", "sold_out")
     r = run(api, cid, approve(api, cid)).json()
     assert r["status"] == "rolled_back", r
@@ -249,12 +263,12 @@ def test_14_cancel_penalty_on_rollback(api):
 
 
 # 15 --------------------------------------------------------------------------------------------------------
-def test_15_transfer_cancel_fails_during_rollback(api):
-    cid = build_change(**LCC_MINI)
+def test_15_transfer_cancel_fails_during_rollback(api, scale):
+    cid = make(api, "lcc", scale)
     arm("Air.Ticket", "sold_out")
     arm("Transfer.Cancel", "error")
     r = run(api, cid, approve(api, cid)).json()
     assert r["status"] == "failed", r
-    assert any("Could not undo" in x and "Tempo" in x for x in r["needs_attention"])
+    assert sum("Could not undo" in x for x in r["needs_attention"]) == 1
     assert not live("hotel")  # the rest of the rollback still ran
     assert len(live("transfer")) == 1
