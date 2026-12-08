@@ -5,11 +5,13 @@ from __future__ import annotations
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..core import models as m
 from ..core.db import get_session
 from ..tools.trip import trip_snapshot
+from . import guest
 
 router = APIRouter(tags=["trips"])
 
@@ -53,6 +55,49 @@ def latest_quote(trip_id: str, s: Session = Depends(get_session)) -> dict[str, A
     return q.data if q else None
 
 
+class PresetIn(BaseModel):
+    payer_preset: guest.PayerPreset
+
+
+@router.get("/payer-presets")
+def payer_presets() -> list[dict[str, str]]:
+    return [{"id": p, "label": guest.PRESET_LABELS[p]} for p in guest.PRESETS]
+
+
+@router.put("/trips/{trip_id}/payer-preset")
+def put_payer_preset(trip_id: str, body: PresetIn, s: Session = Depends(get_session)) -> dict[str, Any]:
+    """Switch who pays. Re-prices the draft quote with the same items and bumps the trip version."""
+    try:
+        return guest.set_payer_preset(s, trip_id, body.payer_preset)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.get("/trips/{trip_id}/guest-links")
+def get_guest_links(trip_id: str, s: Session = Depends(get_session)) -> list[dict[str, Any]]:
+    if s.get(m.Trip, trip_id) is None:
+        raise HTTPException(404, f"No trip {trip_id}")
+    return guest.guest_links(s, trip_id)
+
+
+class PayIn(BaseModel):
+    amount_paise: int | None = Field(default=None, gt=0, description="Leave empty to pay everything due")
+
+
 @router.get("/guest/{token}")
-def guest_view(token: str) -> dict[str, Any]:
-    raise HTTPException(501, "Guest link: builder 2, 11-13 Dec.")
+def guest_view(token: str, s: Session = Depends(get_session)) -> dict[str, Any]:
+    try:
+        return guest.guest_view(s, token)
+    except guest.GuestNotFound as e:
+        raise HTTPException(404, str(e)) from e
+
+
+@router.post("/guest/{token}/pay")
+def guest_pay(token: str, body: PayIn | None = None, s: Session = Depends(get_session)) -> dict[str, Any]:
+    """A mock payment: records a payment line against the household's wallet. No money moves."""
+    try:
+        return guest.pay(s, token, body.amount_paise if body else None)
+    except guest.GuestNotFound as e:
+        raise HTTPException(404, str(e)) from e
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
