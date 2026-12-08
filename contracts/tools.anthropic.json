@@ -59,6 +59,22 @@
     "name": "build_quote"
   },
   {
+    "description": "Check the trip's booked flights with TBO and list any the airline has cancelled, with the PNR and the travellers on it. Read only.",
+    "input_schema": {
+      "properties": {
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id"
+      ],
+      "type": "object"
+    },
+    "name": "find_disruptions"
+  },
+  {
     "description": "Look up travellers on the trip by name, household, note or home city. Returns their traveller ids (use them in build_quote or revise_quote), household, who pays for them and any notes.",
     "input_schema": {
       "properties": {
@@ -147,6 +163,38 @@
       "type": "object"
     },
     "name": "propose_booking"
+  },
+  {
+    "description": "After an airline cancels a flight: propose one change that refunds the cancelled tickets (no charge), rebooks the same travellers on the best flight the same day (or the next), keeps the hotel and transfers, and shows each payer's refund and new fare. Nothing is booked until the agent approves it in GroupPilot. Pass `choose` to use another listed flight.",
+    "input_schema": {
+      "properties": {
+        "choose": {
+          "anyOf": [
+            {
+              "additionalProperties": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional: {cancelled flight's option_id: replacement option_id} to use another listed option instead of the one the rules picked",
+          "title": "Choose"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id"
+      ],
+      "type": "object"
+    },
+    "name": "propose_rebooking"
   },
   {
     "description": "Change the trip's draft quote without restating it: move travellers to another option (another flight, hotel or room), add items such as a top-up, or remove options. Re-prices everything and returns the new quote with how the total, per-head price and each payer's share changed. Use this for refine requests after the first quote.",
