@@ -41,6 +41,7 @@ class Traveller(BaseModel):
     pax_type: PaxType = "adult"
     origin: str = Field(description="IATA code of the airport they fly from, e.g. BOM")
     linked_adult_id: str | None = Field(default=None, description="For infants: the adult they fly on")
+    date_of_birth: date | None = Field(default=None, description="TBO needs it to ticket children and infants")
     pays_own: bool = Field(default=False, description="Their lines go to their household's payer whatever the preset")
     notes: str | None = None
 
