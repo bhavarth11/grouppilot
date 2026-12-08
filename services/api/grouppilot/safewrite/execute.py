@@ -550,7 +550,9 @@ def _run_step(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
         if step.attempts > 0 and op.op not in READ_ONLY and h.lookup and reconcile:
             found = h.lookup(ctx, op, step)
             audit.record(ctx.s, "system", "step.reconciled", trip_id=ctx.diff.trip_id, change_id=ctx.diff.change_id,
-                         seq=op.seq, op=op.op, found=bool(found))
+                         seq=op.seq, op=op.op, found=bool(found),
+                         outcome="reconciled: already booked" if found else "reconciled: not booked, retrying")
+            ctx.s.commit()
             if found:
                 return {**found, "reconciled": True}
         step.attempts += 1
@@ -567,6 +569,10 @@ def _run_step(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
                 sleep(float(backoff[min(step.attempts - 1, len(backoff) - 1)]) if backoff else 0)
     if h.lookup and reconcile and op.op not in READ_ONLY:
         found = h.lookup(ctx, op, step)
+        audit.record(ctx.s, "system", "step.reconciled", trip_id=ctx.diff.trip_id, change_id=ctx.diff.change_id,
+                     seq=op.seq, op=op.op, found=bool(found),
+                     outcome="reconciled: already booked" if found else "reconciled: not booked, giving up")
+        ctx.s.commit()
         if found:
             return {**found, "reconciled": True}
     raise StepFailed(f"{op.params.get('label', op.op)}: no answer from TBO after {step.attempts} tries ({last})")
@@ -708,6 +714,14 @@ def execute(s: Session, change_id: str, token: str, actor: str = "agent") -> dic
         s.commit()
 
     trip.version += 1
+    if diff.kind == "book_quote":  # the page tells a booked trip from a quoted one by these
+        trip.status = "booked"
+        trip.data = {**trip.data, "status": "booked"}
+        quote_id = next((o.params.get("quote_id") for o in diff.ops if o.params.get("quote_id")), None)
+        q = s.get(m.Quote, quote_id) if quote_id else None
+        if q is not None:
+            q.status = "accepted"
+            q.data = {**q.data, "status": "accepted"}
     row.status = "done"
     audit.record(s, actor, "change.done", trip_id=diff.trip_id, change_id=change_id, trip_version=trip.version)
     s.commit()

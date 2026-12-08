@@ -68,6 +68,11 @@ def test_01_happy_path(api):
     assert sum(li.amount_paise for li in ledger(cid)) == pv["total_charge_paise"]
     tickets = [o for o in pv["ops"] if o["op"] == "air.ticket"]
     assert len(live("air")) == len(tickets) and len(live("hotel")) == 1
+    with db.session_scope() as s:
+        trip = s.get(m.Trip, "trp_zenith_goa")
+        quote = s.get(m.Quote, pv["ops"][-1]["params"]["quote_id"])
+        assert trip.status == trip.data["status"] == "booked"
+        assert quote.status == quote.data["status"] == "accepted"
 
 
 # 2 ---------------------------------------------------------------------------------------------------------
@@ -93,6 +98,9 @@ def test_03_lcc_ticket_fails_after_hotel_booked(api):
     failed = next(st for st in r["steps"] if st["status"] == "failed")
     assert failed["op"] == "air.ticket" and failed["attempts"] == 3  # policy max_attempts
     assert not ledger(cid)
+    with db.session_scope() as s:  # a rollback leaves the trip and quote as they were
+        assert s.get(m.Trip, "trp_zenith_goa").status != "booked"
+        assert s.get(m.Quote, s.get(m.Change, cid).diff["ops"][-1]["params"]["quote_id"]).status == "draft"
 
 
 # 4 ---------------------------------------------------------------------------------------------------------
