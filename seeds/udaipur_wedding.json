@@ -283,7 +283,8 @@
       "origin": "DEL",
       "linked_adult_id": null,
       "notes": null,
-      "pays_own": false
+      "pays_own": false,
+      "date_of_birth": "2019-06-18"
     },
     {
       "id": "uw_t15",
@@ -313,7 +314,8 @@
       "origin": "DEL",
       "linked_adult_id": null,
       "notes": null,
-      "pays_own": false
+      "pays_own": false,
+      "date_of_birth": "2017-11-03"
     },
     {
       "id": "uw_t18",
@@ -343,7 +345,8 @@
       "origin": "DEL",
       "linked_adult_id": "uw_t19",
       "notes": "Infant, flies on Shalini's lap",
-      "pays_own": false
+      "pays_own": false,
+      "date_of_birth": "2026-04-22"
     },
     {
       "id": "uw_t21",
@@ -373,7 +376,8 @@
       "origin": "BOM",
       "linked_adult_id": null,
       "notes": null,
-      "pays_own": false
+      "pays_own": false,
+      "date_of_birth": "2020-02-09"
     },
     {
       "id": "uw_t24",
@@ -433,7 +437,8 @@
       "origin": "BOM",
       "linked_adult_id": null,
       "notes": null,
-      "pays_own": false
+      "pays_own": false,
+      "date_of_birth": "2018-09-27"
     },
     {
       "id": "uw_t30",
@@ -463,7 +468,8 @@
       "origin": "BOM",
       "linked_adult_id": null,
       "notes": null,
-      "pays_own": false
+      "pays_own": false,
+      "date_of_birth": "2021-12-14"
     },
     {
       "id": "uw_t33",

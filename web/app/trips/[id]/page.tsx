@@ -13,6 +13,7 @@ import {
   type GuestLink,
   type PayerPreset,
   type Preview,
+  type Progress,
   type Quote,
   type Step,
   type Trip,
@@ -25,6 +26,7 @@ type LiveTurn = { text: string; steps: Step[]; running: string | null; notes: st
 
 // Tools that create a change for the agent to approve: their step summary names the change id.
 const PROPOSERS = ["propose_booking", "propose_rebooking"];
+const ICON: Record<string, string> = { pending: "○", running: "◐", done: "✓", failed: "✗", compensated: "↺", skipped: "–" };
 const CITY: Record<string, string> = { DEL: "Delhi", BOM: "Mumbai", BLR: "Bengaluru" };
 
 export default function TripPage() {
@@ -39,6 +41,7 @@ export default function TripPage() {
   const [live, setLive] = useState<LiveTurn | null>(null);
   const [presets, setPresets] = useState<PayerPreset[]>([]);
   const [links, setLinks] = useState<GuestLink[]>([]);
+  const [progress, setProgress] = useState<Progress | null>(null);
 
   const refresh = useCallback(async () => {
     const [t, c, q, g] = await Promise.all([
@@ -107,6 +110,7 @@ export default function TripPage() {
             const changeId = proposed?.summary.match(/chg_[0-9a-f]+/)?.[0];
             if (changeId) {
               setPreview(await api<Preview>(`/changes/${changeId}`));
+              setProgress(null);
             }
             break;
           }
@@ -123,11 +127,36 @@ export default function TripPage() {
 
   async function approve() {
     if (!preview) return;
+    const changeId = preview.diff.change_id;
     setBusy(true);
+    setNote(null);
     try {
-      await api(`/changes/${preview.diff.change_id}/approve`, { method: "POST", body: JSON.stringify({ approver: "agent" }) });
-      setNote("Approved. Execution arrives with the safe write layer.");
-      setPreview(await api<Preview>(`/changes/${preview.diff.change_id}`));
+      const tok = await api<{ token: string }>(`/changes/${changeId}/approve`, {
+        method: "POST",
+        body: JSON.stringify({ approver: "agent" }),
+      });
+      setPreview(await api<Preview>(`/changes/${changeId}`));
+      // Execute runs on the server while this page polls each step's status.
+      const outcome = { done: false, error: null as string | null };
+      api(`/changes/${changeId}/execute`, { method: "POST", body: JSON.stringify({ token: tok.token }) })
+        .catch((e) => {
+          outcome.error = String(e);
+        })
+        .finally(() => {
+          outcome.done = true;
+        });
+      for (;;) {
+        const p = await api<Progress>(`/trips/${id}/changes/${changeId}/progress`);
+        setProgress(p);
+        if (p.finished || outcome.done) break;
+        await new Promise((r) => setTimeout(r, 700));
+      }
+      setProgress(await api<Progress>(`/trips/${id}/changes/${changeId}/progress`));
+      const err = outcome.error as string | null;
+      if (err) {
+        setNote(err.startsWith("501") ? "Approved. Booking isn't switched on yet: the safe write layer is still being built." : err);
+      }
+      await refresh();
     } catch (e) {
       setNote(String(e));
     } finally {
@@ -265,15 +294,39 @@ export default function TripPage() {
                 {preview.diff.after.map((x) => <li key={x}>{x}</li>)}
               </ul>
             )}
-            <ol>
-              {preview.diff.ops.map((o) => (
-                <li key={o.seq} className={o.reversible ? "" : "warn"}>{o.params.label ?? o.op}</li>
+            {!progress && (
+              <>
+              <ol>
+                {preview.diff.ops.map((o) => (
+                  <li key={o.seq} className={o.reversible ? "" : "warn"}>{o.params.label ?? o.op}</li>
+                ))}
+              </ol>
+              {[...preview.checks, ...preview.policy].map((c) => (
+                <div key={c.name} className={`step ${c.ok ? "" : "bad"}`}>{c.ok ? "✓" : "✗"} {c.detail}</div>
+              ))}
+              </>
+            )}
+            {!progress && (
+              <p><button disabled={busy || !preview.can_approve} onClick={approve}>Approve {inr(preview.diff.total_charge_paise)}</button></p>
+            )}
+          </>
+        )}
+        {progress && (
+          <>
+            <h2>Booking: {progress.status.replaceAll("_", " ")}</h2>
+            <p className="muted small">
+              {progress.counts.done ?? 0} of {progress.steps.length} steps done
+              {progress.counts.compensated ? `, ${progress.counts.compensated} undone` : ""}
+            </p>
+            <ol className="exec">
+              {progress.steps.map((x) => (
+                <li key={x.seq} className={`exec-${x.status}`}>
+                  <span className="icon">{ICON[x.status] ?? "·"}</span> {x.label}
+                  {!x.reversible && <span className="tag">can&apos;t be undone</span>}
+                  {x.attempts > 1 && <span className="muted small"> · {x.attempts} tries</span>}
+                </li>
               ))}
             </ol>
-            {[...preview.checks, ...preview.policy].map((c) => (
-              <div key={c.name} className={`step ${c.ok ? "" : "bad"}`}>{c.ok ? "✓" : "✗"} {c.detail}</div>
-            ))}
-            <p><button disabled={busy || !preview.can_approve} onClick={approve}>Approve {inr(preview.diff.total_charge_paise)}</button></p>
           </>
         )}
       </section>

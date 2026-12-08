@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 from ..core import models as m
 from ..core.db import get_session
 from ..tools.trip import trip_snapshot
-from . import guest
+from . import guest, progress
 
 router = APIRouter(tags=["trips"])
 
@@ -101,3 +101,17 @@ def guest_pay(token: str, body: PayIn | None = None, s: Session = Depends(get_se
         raise HTTPException(404, str(e)) from e
     except ValueError as e:
         raise HTTPException(409, str(e)) from e
+
+
+@router.get("/trips/{trip_id}/changes")
+def list_changes(trip_id: str, s: Session = Depends(get_session)) -> list[dict[str, Any]]:
+    return progress.changes(s, trip_id)
+
+
+@router.get("/trips/{trip_id}/changes/{change_id}/progress")
+def change_progress(trip_id: str, change_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
+    """Each op of the change with its execution step's status. The trip page polls this while it executes."""
+    try:
+        return progress.progress(s, trip_id, change_id)
+    except LookupError as e:
+        raise HTTPException(404, str(e)) from e
