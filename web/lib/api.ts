@@ -112,3 +112,23 @@ export type GuestView = {
 };
 
 export type PayerPreset = { id: string; label: string };
+
+export type ExecStep = {
+  seq: number;
+  op: string;
+  label: string;
+  reversible: boolean;
+  status: "pending" | "running" | "done" | "failed" | "compensated" | "skipped";
+  attempts: number;
+};
+
+export type Progress = {
+  change_id: string;
+  status: string;
+  finished: boolean;
+  summary: string | null;
+  total_charge_paise: number;
+  steps: ExecStep[];
+  counts: Record<string, number>;
+  ledger: { payer_id: string; kind: string; amount_paise: number; description: string }[];
+};
