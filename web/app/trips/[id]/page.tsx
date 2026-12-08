@@ -6,9 +6,13 @@
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { api, inr, type ChatMessage, type Preview, type Quote, type Step, type Trip } from "@/lib/api";
+import { streamTurn, toolLabel } from "@/lib/stream";
 
 type ChatState = { mode: string; messages: ChatMessage[]; steps: Step[] };
-type TurnResult = { reply: string; steps: Step[] };
+// The turn in progress, built from streamed events: finished steps, the tool running now, and notes.
+type LiveTurn = { text: string; steps: Step[]; running: string | null; notes: string[] };
+
+const CITY: Record<string, string> = { DEL: "Delhi", BOM: "Mumbai", BLR: "Bengaluru" };
 
 export default function TripPage() {
   const { id } = useParams<{ id: string }>();
@@ -19,6 +23,7 @@ export default function TripPage() {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const [live, setLive] = useState<LiveTurn | null>(null);
 
   const refresh = useCallback(async () => {
     const [t, c, q] = await Promise.all([
@@ -39,21 +44,44 @@ export default function TripPage() {
     if (!message.trim()) return;
     setBusy(true);
     setNote(null);
+    setText("");
+    setLive({ text: message, steps: [], running: "Thinking", notes: [] });
     try {
-      const r = await api<TurnResult>(`/trips/${id}/copilot`, {
-        method: "POST",
-        body: JSON.stringify({ text: message }),
+      await streamTurn(id, message, async (e) => {
+        switch (e.event) {
+          case "thinking":
+            setLive((t) => t && { ...t, running: "Thinking" });
+            break;
+          case "note":
+            setLive((t) => t && { ...t, notes: [...t.notes, e.data.text] });
+            break;
+          case "tool_start":
+            setLive((t) => t && { ...t, running: toolLabel(e.data.tool, e.data.input) });
+            break;
+          case "step":
+            setLive((t) => t && { ...t, steps: [...t.steps, e.data], running: null });
+            break;
+          case "fallback":
+            setNote(e.data.reason);
+            break;
+          case "error":
+            setNote(e.data.detail);
+            break;
+          case "reply": {
+            const proposed = e.data.steps.find((x) => x.tool === "propose_booking" && x.ok);
+            if (proposed) {
+              const changeId = proposed.summary.split(" ")[2];
+              setPreview(await api<Preview>(`/changes/${changeId}`));
+            }
+            break;
+          }
+        }
       });
-      const proposed = r.steps.find((s) => s.tool === "propose_booking" && s.ok);
-      if (proposed) {
-        const changeId = proposed.summary.split(" ")[2];
-        setPreview(await api<Preview>(`/changes/${changeId}`));
-      }
-      setText("");
       await refresh();
     } catch (e) {
       setNote(String(e));
     } finally {
+      setLive(null);
       setBusy(false);
     }
   }
@@ -97,22 +125,41 @@ export default function TripPage() {
         {chat?.messages.map((m, i) => (
           <div key={i} className={`msg ${m.role}`}>{m.text}</div>
         ))}
-        {chat && chat.steps.length > 0 && (
+        {chat && chat.steps.length > 0 && !live && (
           <details>
-            <summary className="muted">{chat.steps.length} steps</summary>
+            <summary className="muted">{chat.steps.length} steps so far</summary>
             {chat.steps.map((s, i) => (
               <div key={i} className={`step ${s.ok ? "" : "bad"}`}>{s.ok ? "✓" : "✗"} {s.summary}</div>
             ))}
           </details>
         )}
+        {live && (
+          <>
+            <div className="msg user">{live.text}</div>
+            <div className="msg assistant working">
+              {live.notes.map((n, i) => (
+                <p key={`n${i}`} className="note">{n}</p>
+              ))}
+              {live.steps.map((s, i) => (
+                <div key={i} className={`step ${s.ok ? "" : "bad"}`}>{s.ok ? "✓" : "✗"} {s.summary}</div>
+              ))}
+              {live.running && <div className="step running">{live.running}…</div>}
+            </div>
+          </>
+        )}
         <textarea
           value={text}
           placeholder={'Try "Plan this from the brief", then "book it"'}
           onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) send(text);
+          }}
         />
-        <p>
-          <button disabled={busy} onClick={() => send(text)}>{busy ? "Working…" : "Send"}</button>{" "}
-          <button disabled={busy} onClick={() => send("Plan this from the brief")}>Plan from brief</button>
+        <p className="chips">
+          <button disabled={busy} onClick={() => send(text)}>{busy ? "Working…" : "Send"}</button>
+          {suggestions(trip, quote).map((x) => (
+            <button key={x} className="chip" disabled={busy} onClick={() => send(x)}>{x}</button>
+          ))}
         </p>
         {note && <p className="warn">{note}</p>}
       </section>
@@ -157,4 +204,16 @@ export default function TripPage() {
       </section>
     </div>
   );
+}
+
+// Next things an agent would say, from the trip and whether a quote exists yet.
+function suggestions(trip: Trip | null, quote: Quote | null): string[] {
+  if (!trip) return [];
+  if (!quote) return ["Plan this from the brief"];
+  const origins = Object.keys(trip.by_origin);
+  const group = origins.includes("DEL") ? "DEL" : origins[origins.length - 1];
+  const out = [`Move the ${CITY[group] ?? group} group to the Air India flight`];
+  if (trip.payer_preset === "sponsor_topup") out.push("Add a single-room top-up for Priya");
+  out.push("Book it");
+  return out;
 }

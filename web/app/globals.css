@@ -30,3 +30,9 @@ button:disabled { opacity: 0.5; cursor: default; }
 table { width: 100%; border-collapse: collapse; font-size: 13px; }
 td { padding: 4px 0; border-bottom: 1px solid var(--line); }
 td.num { text-align: right; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+button.chip { background: #eef5f1; color: var(--accent); border: 1px solid #cfe3d8; padding: 6px 10px; font-size: 13px; }
+.msg.working { border-left: 3px solid var(--accent); }
+.step.running { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
+.note { margin: 4px 0; }
+@keyframes pulse { 50% { opacity: 0.45; } }

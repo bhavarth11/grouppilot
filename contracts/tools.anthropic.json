@@ -59,6 +59,48 @@
     "name": "build_quote"
   },
   {
+    "description": "Look up travellers on the trip by name, household, note or home city. Returns their traveller ids (use them in build_quote or revise_quote), household, who pays for them and any notes.",
+    "input_schema": {
+      "properties": {
+        "origin": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "IATA code to filter by home city, e.g. DEL",
+          "title": "Origin"
+        },
+        "query": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Part of a name, household or note, e.g. 'Priya' or 'ground-floor'. Leave empty to list everyone.",
+          "title": "Query"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id"
+      ],
+      "type": "object"
+    },
+    "name": "find_travellers"
+  },
+  {
     "description": "Read a saved quote with every line, who pays it, and its warnings.",
     "input_schema": {
       "properties": {
@@ -105,6 +147,128 @@
       "type": "object"
     },
     "name": "propose_booking"
+  },
+  {
+    "description": "Change the trip's draft quote without restating it: move travellers to another option (another flight, hotel or room), add items such as a top-up, or remove options. Re-prices everything and returns the new quote with how the total, per-head price and each payer's share changed. Use this for refine requests after the first quote.",
+    "input_schema": {
+      "$defs": {
+        "MoveTravellers": {
+          "properties": {
+            "from_option_id": {
+              "description": "The option they are on now, as listed in the draft quote",
+              "title": "From Option Id",
+              "type": "string"
+            },
+            "is_topup": {
+              "anyOf": [
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "description": "Set true when the travellers pay this line themselves (sponsor_topup). Default: keep as is.",
+              "title": "Is Topup"
+            },
+            "to_option_id": {
+              "description": "An option_id from a search in this trip",
+              "title": "To Option Id",
+              "type": "string"
+            },
+            "travellers": {
+              "default": "all",
+              "description": "Who moves: \"all\" (everyone on from_option_id), \"origin:DEL\", or comma-separated traveller ids",
+              "title": "Travellers",
+              "type": "string"
+            }
+          },
+          "required": [
+            "from_option_id",
+            "to_option_id"
+          ],
+          "title": "MoveTravellers",
+          "type": "object"
+        },
+        "QuoteItem": {
+          "properties": {
+            "is_topup": {
+              "default": false,
+              "description": "Under sponsor_topup, the travellers pay this line themselves",
+              "title": "Is Topup",
+              "type": "boolean"
+            },
+            "option_id": {
+              "description": "An option_id returned by a search tool in this conversation",
+              "title": "Option Id",
+              "type": "string"
+            },
+            "travellers": {
+              "default": "all",
+              "description": "\"all\", \"origin:BOM\", or comma-separated traveller ids",
+              "title": "Travellers",
+              "type": "string"
+            }
+          },
+          "required": [
+            "option_id"
+          ],
+          "title": "QuoteItem",
+          "type": "object"
+        }
+      },
+      "properties": {
+        "add": {
+          "description": "New items, e.g. a single-room top-up",
+          "items": {
+            "$ref": "#/$defs/QuoteItem"
+          },
+          "title": "Add",
+          "type": "array"
+        },
+        "markup_pct": {
+          "anyOf": [
+            {
+              "maximum": 40,
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Leave empty to keep the markup",
+          "title": "Markup Pct"
+        },
+        "move": {
+          "description": "Move travellers from one option to another, e.g. a group to another flight",
+          "items": {
+            "$ref": "#/$defs/MoveTravellers"
+          },
+          "title": "Move",
+          "type": "array"
+        },
+        "remove_option_ids": {
+          "description": "Drop these options from the quote",
+          "items": {
+            "type": "string"
+          },
+          "title": "Remove Option Ids",
+          "type": "array"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id"
+      ],
+      "type": "object"
+    },
+    "name": "revise_quote"
   },
   {
     "description": "Search TBO for flights on one route and date for a number of travellers. Groups larger than 9 are fine: TBO seats at most 9 per booking, so GroupPilot prices per traveller and splits into PNRs of at most 9 later. Returns options with an option_id to use in build_quote.",
