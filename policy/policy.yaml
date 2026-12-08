@@ -31,6 +31,7 @@ hotel:
 money:
   default_markup_pct: 8
   max_markup_pct: 40
+  rollback_penalty_payer: agency # who carries a cancellation charge caused by our own rollback (not the traveller)
 
 kill_switch:
   enabled: false                 # when true, no change executes; proposals and previews still work

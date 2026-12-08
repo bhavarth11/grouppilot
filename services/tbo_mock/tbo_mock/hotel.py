@@ -65,14 +65,14 @@ def room_offer(h: inv.HotelTemplate, r: inv.RoomTemplate, plan: str, ci: date, c
     day_rates = [int(round(inv.hotel_rate(h, r, n) * factor, -1)) for n in nights]
     base = sum(day_rates) * rooms + delta
     tax = int(round(sum(dr * gst(dr) for dr in day_rates) * rooms))
-    if plan == "R":
-        deadline = datetime.combine(ci - timedelta(days=h.free_cancel_days), datetime.min.time())
+    deadline = datetime.combine(ci - timedelta(days=h.free_cancel_days), datetime.min.time())
+    if plan == "R" and STATE.now < deadline:
         policies = [
             {"Index": "1", "FromDate": _fmt(STATE.now), "ChargeType": "Fixed", "CancellationCharge": 0.0},
             {"Index": "2", "FromDate": _fmt(deadline), "ChargeType": "Percentage", "CancellationCharge": 100.0},
         ]
         last_deadline = _fmt(deadline - timedelta(seconds=1))
-    else:
+    else:  # non-refundable, or a refundable rate sold after its free-cancellation deadline
         policies = [{"Index": "1", "FromDate": _fmt(STATE.now), "ChargeType": "Percentage", "CancellationCharge": 100.0}]
         last_deadline = _fmt(STATE.now)
     return {
