@@ -1,0 +1,754 @@
+{
+  "FlightOption": {
+    "$defs": {
+      "SupplierRef": {
+        "description": "Everything needed to re-price or book this option at TBO later.",
+        "properties": {
+          "booking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Booking Code"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          },
+          "result_index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Result Index"
+          },
+          "supplier": {
+            "const": "tbo",
+            "default": "tbo",
+            "title": "Supplier",
+            "type": "string"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trace Id"
+          }
+        },
+        "title": "SupplierRef",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "airline": {
+        "title": "Airline",
+        "type": "string"
+      },
+      "arrives_at": {
+        "format": "date-time",
+        "title": "Arrives At",
+        "type": "string"
+      },
+      "can_hold": {
+        "description": "Full-service fares can be held until last_ticket_date; low-cost fares can't",
+        "title": "Can Hold",
+        "type": "boolean"
+      },
+      "cancellation": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Cancellation"
+      },
+      "departs_at": {
+        "format": "date-time",
+        "title": "Departs At",
+        "type": "string"
+      },
+      "destination": {
+        "title": "Destination",
+        "type": "string"
+      },
+      "flight_number": {
+        "title": "Flight Number",
+        "type": "string"
+      },
+      "is_lcc": {
+        "title": "Is Lcc",
+        "type": "boolean"
+      },
+      "last_ticket_date": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Last Ticket Date"
+      },
+      "option_id": {
+        "title": "Option Id",
+        "type": "string"
+      },
+      "origin": {
+        "title": "Origin",
+        "type": "string"
+      },
+      "pax": {
+        "title": "Pax",
+        "type": "integer"
+      },
+      "per_pax_paise": {
+        "title": "Per Pax Paise",
+        "type": "integer"
+      },
+      "ref": {
+        "$ref": "#/$defs/SupplierRef"
+      },
+      "seats_shown": {
+        "description": "TBO shows at most 9",
+        "title": "Seats Shown",
+        "type": "integer"
+      },
+      "total_paise": {
+        "title": "Total Paise",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "option_id",
+      "origin",
+      "destination",
+      "airline",
+      "flight_number",
+      "departs_at",
+      "arrives_at",
+      "is_lcc",
+      "can_hold",
+      "seats_shown",
+      "pax",
+      "total_paise",
+      "per_pax_paise",
+      "ref"
+    ],
+    "title": "FlightOption",
+    "type": "object"
+  },
+  "HotelOption": {
+    "$defs": {
+      "SupplierRef": {
+        "description": "Everything needed to re-price or book this option at TBO later.",
+        "properties": {
+          "booking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Booking Code"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          },
+          "result_index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Result Index"
+          },
+          "supplier": {
+            "const": "tbo",
+            "default": "tbo",
+            "title": "Supplier",
+            "type": "string"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trace Id"
+          }
+        },
+        "title": "SupplierRef",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "area": {
+        "title": "Area",
+        "type": "string"
+      },
+      "cancel_by": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "description": "Last moment to cancel without charge",
+        "title": "Cancel By"
+      },
+      "hotel_code": {
+        "title": "Hotel Code",
+        "type": "string"
+      },
+      "hotel_name": {
+        "title": "Hotel Name",
+        "type": "string"
+      },
+      "meal": {
+        "title": "Meal",
+        "type": "string"
+      },
+      "nights": {
+        "title": "Nights",
+        "type": "integer"
+      },
+      "notes": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Notes"
+      },
+      "option_id": {
+        "title": "Option Id",
+        "type": "string"
+      },
+      "per_room_night_paise": {
+        "title": "Per Room Night Paise",
+        "type": "integer"
+      },
+      "ref": {
+        "$ref": "#/$defs/SupplierRef"
+      },
+      "refundable": {
+        "title": "Refundable",
+        "type": "boolean"
+      },
+      "room_name": {
+        "title": "Room Name",
+        "type": "string"
+      },
+      "rooms": {
+        "title": "Rooms",
+        "type": "integer"
+      },
+      "stars": {
+        "title": "Stars",
+        "type": "integer"
+      },
+      "total_paise": {
+        "title": "Total Paise",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "option_id",
+      "hotel_code",
+      "hotel_name",
+      "stars",
+      "area",
+      "room_name",
+      "rooms",
+      "nights",
+      "meal",
+      "refundable",
+      "cancel_by",
+      "total_paise",
+      "per_room_night_paise",
+      "ref"
+    ],
+    "title": "HotelOption",
+    "type": "object"
+  },
+  "PayerTotal": {
+    "properties": {
+      "amount_paise": {
+        "title": "Amount Paise",
+        "type": "integer"
+      },
+      "payer_id": {
+        "title": "Payer Id",
+        "type": "string"
+      },
+      "payer_name": {
+        "title": "Payer Name",
+        "type": "string"
+      }
+    },
+    "required": [
+      "payer_id",
+      "payer_name",
+      "amount_paise"
+    ],
+    "title": "PayerTotal",
+    "type": "object"
+  },
+  "Quote": {
+    "$defs": {
+      "PayerTotal": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "payer_id": {
+            "title": "Payer Id",
+            "type": "string"
+          },
+          "payer_name": {
+            "title": "Payer Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payer_id",
+          "payer_name",
+          "amount_paise"
+        ],
+        "title": "PayerTotal",
+        "type": "object"
+      },
+      "QuoteLine": {
+        "properties": {
+          "amount_paise": {
+            "title": "Amount Paise",
+            "type": "integer"
+          },
+          "cancel_by": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cancel By"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "is_topup": {
+            "default": false,
+            "title": "Is Topup",
+            "type": "boolean"
+          },
+          "option_id": {
+            "title": "Option Id",
+            "type": "string"
+          },
+          "payer_id": {
+            "title": "Payer Id",
+            "type": "string"
+          },
+          "product": {
+            "enum": [
+              "air",
+              "hotel",
+              "transfer"
+            ],
+            "title": "Product",
+            "type": "string"
+          },
+          "refundable": {
+            "default": true,
+            "title": "Refundable",
+            "type": "boolean"
+          },
+          "travellers": {
+            "description": "Traveller ids this line covers",
+            "items": {
+              "type": "string"
+            },
+            "title": "Travellers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "product",
+          "option_id",
+          "description",
+          "travellers",
+          "amount_paise",
+          "payer_id"
+        ],
+        "title": "QuoteLine",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "by_payer": {
+        "items": {
+          "$ref": "#/$defs/PayerTotal"
+        },
+        "title": "By Payer",
+        "type": "array"
+      },
+      "created_at": {
+        "format": "date-time",
+        "title": "Created At",
+        "type": "string"
+      },
+      "id": {
+        "title": "Id",
+        "type": "string"
+      },
+      "lines": {
+        "items": {
+          "$ref": "#/$defs/QuoteLine"
+        },
+        "title": "Lines",
+        "type": "array"
+      },
+      "markup_paise": {
+        "title": "Markup Paise",
+        "type": "integer"
+      },
+      "markup_pct": {
+        "title": "Markup Pct",
+        "type": "number"
+      },
+      "per_head_paise": {
+        "title": "Per Head Paise",
+        "type": "integer"
+      },
+      "status": {
+        "default": "draft",
+        "enum": [
+          "draft",
+          "sent",
+          "accepted",
+          "superseded"
+        ],
+        "title": "Status",
+        "type": "string"
+      },
+      "supplier_total_paise": {
+        "title": "Supplier Total Paise",
+        "type": "integer"
+      },
+      "total_paise": {
+        "title": "Total Paise",
+        "type": "integer"
+      },
+      "trip_id": {
+        "title": "Trip Id",
+        "type": "string"
+      },
+      "warnings": {
+        "items": {
+          "type": "string"
+        },
+        "title": "Warnings",
+        "type": "array"
+      }
+    },
+    "required": [
+      "id",
+      "trip_id",
+      "lines",
+      "supplier_total_paise",
+      "markup_pct",
+      "markup_paise",
+      "total_paise",
+      "per_head_paise",
+      "by_payer",
+      "created_at"
+    ],
+    "title": "Quote",
+    "type": "object"
+  },
+  "QuoteLine": {
+    "properties": {
+      "amount_paise": {
+        "title": "Amount Paise",
+        "type": "integer"
+      },
+      "cancel_by": {
+        "anyOf": [
+          {
+            "format": "date-time",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Cancel By"
+      },
+      "description": {
+        "title": "Description",
+        "type": "string"
+      },
+      "is_topup": {
+        "default": false,
+        "title": "Is Topup",
+        "type": "boolean"
+      },
+      "option_id": {
+        "title": "Option Id",
+        "type": "string"
+      },
+      "payer_id": {
+        "title": "Payer Id",
+        "type": "string"
+      },
+      "product": {
+        "enum": [
+          "air",
+          "hotel",
+          "transfer"
+        ],
+        "title": "Product",
+        "type": "string"
+      },
+      "refundable": {
+        "default": true,
+        "title": "Refundable",
+        "type": "boolean"
+      },
+      "travellers": {
+        "description": "Traveller ids this line covers",
+        "items": {
+          "type": "string"
+        },
+        "title": "Travellers",
+        "type": "array"
+      }
+    },
+    "required": [
+      "product",
+      "option_id",
+      "description",
+      "travellers",
+      "amount_paise",
+      "payer_id"
+    ],
+    "title": "QuoteLine",
+    "type": "object"
+  },
+  "SupplierRef": {
+    "description": "Everything needed to re-price or book this option at TBO later.",
+    "properties": {
+      "booking_code": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Booking Code"
+      },
+      "raw": {
+        "additionalProperties": true,
+        "title": "Raw",
+        "type": "object"
+      },
+      "result_index": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Result Index"
+      },
+      "supplier": {
+        "const": "tbo",
+        "default": "tbo",
+        "title": "Supplier",
+        "type": "string"
+      },
+      "trace_id": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Trace Id"
+      }
+    },
+    "title": "SupplierRef",
+    "type": "object"
+  },
+  "TransferOption": {
+    "$defs": {
+      "SupplierRef": {
+        "description": "Everything needed to re-price or book this option at TBO later.",
+        "properties": {
+          "booking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Booking Code"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          },
+          "result_index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Result Index"
+          },
+          "supplier": {
+            "const": "tbo",
+            "default": "tbo",
+            "title": "Supplier",
+            "type": "string"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trace Id"
+          }
+        },
+        "title": "SupplierRef",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "cancellation": {
+        "title": "Cancellation",
+        "type": "string"
+      },
+      "max_pax": {
+        "title": "Max Pax",
+        "type": "integer"
+      },
+      "option_id": {
+        "title": "Option Id",
+        "type": "string"
+      },
+      "ref": {
+        "$ref": "#/$defs/SupplierRef"
+      },
+      "service_date": {
+        "anyOf": [
+          {
+            "format": "date",
+            "type": "string"
+          },
+          {
+            "type": "null"
+          }
+        ],
+        "default": null,
+        "title": "Service Date"
+      },
+      "total_paise": {
+        "title": "Total Paise",
+        "type": "integer"
+      },
+      "vehicle": {
+        "title": "Vehicle",
+        "type": "string"
+      },
+      "vehicles": {
+        "title": "Vehicles",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "option_id",
+      "vehicle",
+      "vehicles",
+      "max_pax",
+      "total_paise",
+      "cancellation",
+      "ref"
+    ],
+    "title": "TransferOption",
+    "type": "object"
+  }
+}

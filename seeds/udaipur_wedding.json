@@ -1,0 +1,549 @@
+{
+  "agency": {
+    "id": "ag_shubh",
+    "name": "Shubh Yatra Travels",
+    "city": "Jaipur"
+  },
+  "trip": {
+    "id": "trp_udaipur_wedding",
+    "agency_id": "ag_shubh",
+    "name": "Sharma and Mehta wedding, Udaipur",
+    "kind": "wedding",
+    "destination": "UDR",
+    "destination_city_code": "UDR-IN",
+    "start_date": "2027-02-12",
+    "end_date": "2027-02-14",
+    "must_arrive_by": "2027-02-12T16:00:00",
+    "payer_preset": "one_payer",
+    "sponsor_payer_id": "uw_pay_sharma",
+    "brief": "Namaste ji. Kriti's wedding in Udaipur, 12 to 14 Feb. Around 40 guests from Delhi and Mumbai. We host our side and the Mehtas host theirs; four friend couples will pay for themselves. Everyone must reach by 4 pm on the 12th for the mehendi. Grandparents need ground-floor rooms.",
+    "status": "planning",
+    "version": 1
+  },
+  "payers": [
+    {
+      "id": "uw_pay_sharma",
+      "name": "Sharma family (host)",
+      "kind": "host",
+      "contact": "Rakesh Sharma (sample)"
+    },
+    {
+      "id": "uw_pay_mehta",
+      "name": "Mehta family (host)",
+      "kind": "host",
+      "contact": "Dinesh Mehta (sample)"
+    },
+    {
+      "id": "uw_pay_h11",
+      "name": "Nair household",
+      "kind": "household",
+      "contact": null
+    },
+    {
+      "id": "uw_pay_h12",
+      "name": "Khanna household",
+      "kind": "household",
+      "contact": null
+    },
+    {
+      "id": "uw_pay_h13",
+      "name": "Iyer household",
+      "kind": "household",
+      "contact": null
+    },
+    {
+      "id": "uw_pay_h14",
+      "name": "Malhotra household",
+      "kind": "household",
+      "contact": null
+    }
+  ],
+  "households": [
+    {
+      "id": "uw_h01",
+      "name": "Sharma family (bride's parents)",
+      "payer_id": null,
+      "billed_to": "uw_pay_sharma"
+    },
+    {
+      "id": "uw_h02",
+      "name": "Mehta family (groom's parents)",
+      "payer_id": null,
+      "billed_to": "uw_pay_mehta"
+    },
+    {
+      "id": "uw_h03",
+      "name": "Sharma grandparents",
+      "payer_id": null,
+      "billed_to": "uw_pay_sharma"
+    },
+    {
+      "id": "uw_h04",
+      "name": "Bansal family",
+      "payer_id": null,
+      "billed_to": "uw_pay_sharma"
+    },
+    {
+      "id": "uw_h05",
+      "name": "Kapoor family",
+      "payer_id": null,
+      "billed_to": "uw_pay_sharma"
+    },
+    {
+      "id": "uw_h06",
+      "name": "Agarwal family",
+      "payer_id": null,
+      "billed_to": "uw_pay_sharma"
+    },
+    {
+      "id": "uw_h07",
+      "name": "Joshi family",
+      "payer_id": null,
+      "billed_to": "uw_pay_mehta"
+    },
+    {
+      "id": "uw_h08",
+      "name": "Shah family",
+      "payer_id": null,
+      "billed_to": "uw_pay_mehta"
+    },
+    {
+      "id": "uw_h09",
+      "name": "Desai family",
+      "payer_id": null,
+      "billed_to": "uw_pay_mehta"
+    },
+    {
+      "id": "uw_h10",
+      "name": "Patel family",
+      "payer_id": null,
+      "billed_to": "uw_pay_mehta"
+    },
+    {
+      "id": "uw_h11",
+      "name": "Friends: Nair",
+      "payer_id": "uw_pay_h11",
+      "billed_to": "uw_pay_h11"
+    },
+    {
+      "id": "uw_h12",
+      "name": "Friends: Khanna",
+      "payer_id": "uw_pay_h12",
+      "billed_to": "uw_pay_h12"
+    },
+    {
+      "id": "uw_h13",
+      "name": "Friends: Iyer",
+      "payer_id": "uw_pay_h13",
+      "billed_to": "uw_pay_h13"
+    },
+    {
+      "id": "uw_h14",
+      "name": "Friends: Malhotra",
+      "payer_id": "uw_pay_h14",
+      "billed_to": "uw_pay_h14"
+    }
+  ],
+  "travellers": [
+    {
+      "id": "uw_t01",
+      "full_name": "Rakesh Sharma",
+      "household_id": "uw_h01",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t02",
+      "full_name": "Sunita Sharma",
+      "household_id": "uw_h01",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t03",
+      "full_name": "Kriti Sharma",
+      "household_id": "uw_h01",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": "Bride",
+      "pays_own": false
+    },
+    {
+      "id": "uw_t04",
+      "full_name": "Aman Sharma",
+      "household_id": "uw_h01",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t05",
+      "full_name": "Dinesh Mehta",
+      "household_id": "uw_h02",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t06",
+      "full_name": "Kavita Mehta",
+      "household_id": "uw_h02",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t07",
+      "full_name": "Arjun Mehta",
+      "household_id": "uw_h02",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": "Groom",
+      "pays_own": false
+    },
+    {
+      "id": "uw_t08",
+      "full_name": "Riya Mehta",
+      "household_id": "uw_h02",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t09",
+      "full_name": "Om Prakash Sharma",
+      "household_id": "uw_h03",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": "Senior, ground-floor room",
+      "pays_own": false
+    },
+    {
+      "id": "uw_t10",
+      "full_name": "Shanti Sharma",
+      "household_id": "uw_h03",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": "Senior, ground-floor room",
+      "pays_own": false
+    },
+    {
+      "id": "uw_t11",
+      "full_name": "Mohan Lal",
+      "household_id": "uw_h03",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": "Caregiver",
+      "pays_own": false
+    },
+    {
+      "id": "uw_t12",
+      "full_name": "Vivek Bansal",
+      "household_id": "uw_h04",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t13",
+      "full_name": "Nisha Bansal",
+      "household_id": "uw_h04",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t14",
+      "full_name": "Tara Bansal",
+      "household_id": "uw_h04",
+      "pax_type": "child",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t15",
+      "full_name": "Sameer Kapoor",
+      "household_id": "uw_h05",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t16",
+      "full_name": "Ritika Kapoor",
+      "household_id": "uw_h05",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t17",
+      "full_name": "Ishaan Kapoor",
+      "household_id": "uw_h05",
+      "pax_type": "child",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t18",
+      "full_name": "Pankaj Agarwal",
+      "household_id": "uw_h06",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t19",
+      "full_name": "Shalini Agarwal",
+      "household_id": "uw_h06",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t20",
+      "full_name": "Baby Agarwal",
+      "household_id": "uw_h06",
+      "pax_type": "infant",
+      "origin": "DEL",
+      "linked_adult_id": "uw_t19",
+      "notes": "Infant, flies on Shalini's lap",
+      "pays_own": false
+    },
+    {
+      "id": "uw_t21",
+      "full_name": "Hemant Joshi",
+      "household_id": "uw_h07",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t22",
+      "full_name": "Leena Joshi",
+      "household_id": "uw_h07",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t23",
+      "full_name": "Aarav Joshi",
+      "household_id": "uw_h07",
+      "pax_type": "child",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t24",
+      "full_name": "Nilesh Shah",
+      "household_id": "uw_h08",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t25",
+      "full_name": "Bhavna Shah",
+      "household_id": "uw_h08",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t26",
+      "full_name": "Dev Shah",
+      "household_id": "uw_h08",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t27",
+      "full_name": "Ketan Desai",
+      "household_id": "uw_h09",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t28",
+      "full_name": "Mona Desai",
+      "household_id": "uw_h09",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t29",
+      "full_name": "Jiya Desai",
+      "household_id": "uw_h09",
+      "pax_type": "child",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t30",
+      "full_name": "Rajesh Patel",
+      "household_id": "uw_h10",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t31",
+      "full_name": "Hina Patel",
+      "household_id": "uw_h10",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t32",
+      "full_name": "Krish Patel",
+      "household_id": "uw_h10",
+      "pax_type": "child",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t33",
+      "full_name": "Anand Nair",
+      "household_id": "uw_h11",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t34",
+      "full_name": "Deepa Nair",
+      "household_id": "uw_h11",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t35",
+      "full_name": "Rohit Khanna",
+      "household_id": "uw_h12",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t36",
+      "full_name": "Simran Khanna",
+      "household_id": "uw_h12",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t37",
+      "full_name": "Karthik Iyer",
+      "household_id": "uw_h13",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t38",
+      "full_name": "Lavanya Iyer",
+      "household_id": "uw_h13",
+      "pax_type": "adult",
+      "origin": "BOM",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t39",
+      "full_name": "Tanya Malhotra",
+      "household_id": "uw_h14",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    },
+    {
+      "id": "uw_t40",
+      "full_name": "Yash Malhotra",
+      "household_id": "uw_h14",
+      "pax_type": "adult",
+      "origin": "DEL",
+      "linked_adult_id": null,
+      "notes": null,
+      "pays_own": false
+    }
+  ]
+}
