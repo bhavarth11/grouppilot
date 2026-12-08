@@ -5,7 +5,18 @@
 
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { api, inr, type ChatMessage, type Preview, type Quote, type Step, type Trip } from "@/lib/api";
+import Link from "next/link";
+import {
+  api,
+  inr,
+  type ChatMessage,
+  type GuestLink,
+  type PayerPreset,
+  type Preview,
+  type Quote,
+  type Step,
+  type Trip,
+} from "@/lib/api";
 import { streamTurn, toolLabel } from "@/lib/stream";
 
 type ChatState = { mode: string; messages: ChatMessage[]; steps: Step[] };
@@ -24,17 +35,39 @@ export default function TripPage() {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [live, setLive] = useState<LiveTurn | null>(null);
+  const [presets, setPresets] = useState<PayerPreset[]>([]);
+  const [links, setLinks] = useState<GuestLink[]>([]);
 
   const refresh = useCallback(async () => {
-    const [t, c, q] = await Promise.all([
+    const [t, c, q, g] = await Promise.all([
       api<Trip>(`/trips/${id}`),
       api<ChatState>(`/trips/${id}/copilot`),
       api<Quote | null>(`/trips/${id}/quote`),
+      api<GuestLink[]>(`/trips/${id}/guest-links`),
     ]);
     setTrip(t);
     setChat(c);
     setQuote(q);
+    setLinks(g);
   }, [id]);
+
+  useEffect(() => {
+    api<PayerPreset[]>("/payer-presets").then(setPresets).catch(() => setPresets([]));
+  }, []);
+
+  async function switchPreset(preset: string) {
+    setBusy(true);
+    setNote(null);
+    try {
+      await api(`/trips/${id}/payer-preset`, { method: "PUT", body: JSON.stringify({ payer_preset: preset }) });
+      setPreview(null); // a change proposed under the old split can't be approved any more
+      await refresh();
+    } catch (e) {
+      setNote(String(e));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   useEffect(() => {
     refresh().catch((e) => setNote(String(e)));
@@ -114,9 +147,40 @@ export default function TripPage() {
                 .map(([o, n]) => `${n} from ${o}`)
                 .join(", ")}
             </p>
-            <p className="muted">Who pays: {trip.payer_preset.replaceAll("_", " ")}{trip.sponsor ? ` (${trip.sponsor})` : ""}</p>
+            <h3>Who pays</h3>
+            <select value={trip.payer_preset} disabled={busy} onChange={(e) => switchPreset(e.target.value)}>
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>{p.label}</option>
+              ))}
+            </select>
+            {trip.sponsor && <p className="muted small">Sponsor: {trip.sponsor}</p>}
             {trip.brief && <p className="msg user">{trip.brief}</p>}
           </>
+        )}
+        {quote && links.length > 0 && (
+          <details open>
+            <summary><b>Guest links</b> <span className="muted">({links.length})</span></summary>
+            <table>
+              <tbody>
+                {links.map((l) => (
+                  <tr key={l.token}>
+                    <td>
+                      <Link href={l.path} target="_blank">{l.name}</Link>
+                      <div className="muted small">{l.kind === "payer" ? "sponsor" : `${l.travellers} travelling`}</div>
+                    </td>
+                    <td className="num">
+                      {l.owed_paise > 0 ? inr(l.owed_paise) : <span className="muted">covered</span>}
+                      {l.paid_paise > 0 && (
+                        <div className={`small ${l.paid_paise >= l.owed_paise ? "ok" : "muted"}`}>
+                          {l.paid_paise >= l.owed_paise ? "paid" : `${inr(l.paid_paise)} paid`}
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </details>
         )}
       </section>
 

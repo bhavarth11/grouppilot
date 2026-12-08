@@ -36,3 +36,12 @@ button.chip { background: #eef5f1; color: var(--accent); border: 1px solid #cfe3
 .step.running { color: var(--accent); animation: pulse 1.2s ease-in-out infinite; }
 .note { margin: 4px 0; }
 @keyframes pulse { 50% { opacity: 0.45; } }
+.narrow { max-width: 620px; margin: 0 auto; }
+.panel h3 { font-size: 14px; margin: 18px 0 6px; }
+.row { display: flex; justify-content: space-between; gap: 12px; margin: 4px 0; }
+.small { font-size: 12px; }
+.tag { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 10px; background: #fff3dc; color: var(--warn); }
+.covered { background: #eef5f1; padding: 8px 12px; border-radius: 8px; font-size: 14px; }
+.due { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 10px; }
+.ok { color: var(--accent); font-weight: 600; }
+select { font: inherit; padding: 6px; border-radius: 8px; border: 1px solid var(--line); width: 100%; }

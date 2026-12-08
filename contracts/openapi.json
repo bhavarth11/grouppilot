@@ -381,6 +381,43 @@
         "title": "Op",
         "type": "object"
       },
+      "PayIn": {
+        "properties": {
+          "amount_paise": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave empty to pay everything due",
+            "title": "Amount Paise"
+          }
+        },
+        "title": "PayIn",
+        "type": "object"
+      },
+      "PresetIn": {
+        "properties": {
+          "payer_preset": {
+            "enum": [
+              "one_payer",
+              "each_pays_own",
+              "sponsor_topup"
+            ],
+            "title": "Payer Preset",
+            "type": "string"
+          }
+        },
+        "required": [
+          "payer_preset"
+        ],
+        "title": "PresetIn",
+        "type": "object"
+      },
       "Preview": {
         "properties": {
           "can_approve": {
@@ -654,6 +691,68 @@
         ]
       }
     },
+    "/guest/{token}/pay": {
+      "post": {
+        "description": "A mock payment: records a payment line against the household's wallet. No money moves.",
+        "operationId": "guest_pay_guest__token__pay_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/PayIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Guest Pay Guest  Token  Pay Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Guest Pay",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
     "/health": {
       "get": {
         "operationId": "health_health_get",
@@ -848,6 +947,34 @@
         "summary": "Get Policy Doc",
         "tags": [
           "ops"
+        ]
+      }
+    },
+    "/payer-presets": {
+      "get": {
+        "operationId": "payer_presets_payer_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "title": "Response Payer Presets Payer Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Payer Presets",
+        "tags": [
+          "trips"
         ]
       }
     },
@@ -1132,6 +1259,108 @@
         "summary": "Post Chat Stream",
         "tags": [
           "copilot"
+        ]
+      }
+    },
+    "/trips/{trip_id}/guest-links": {
+      "get": {
+        "operationId": "get_guest_links_trips__trip_id__guest_links_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "title": "Response Get Guest Links Trips  Trip Id  Guest Links Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Guest Links",
+        "tags": [
+          "trips"
+        ]
+      }
+    },
+    "/trips/{trip_id}/payer-preset": {
+      "put": {
+        "description": "Switch who pays. Re-prices the draft quote with the same items and bumps the trip version.",
+        "operationId": "put_payer_preset_trips__trip_id__payer_preset_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PresetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Put Payer Preset Trips  Trip Id  Payer Preset Put",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Payer Preset",
+        "tags": [
+          "trips"
         ]
       }
     },
