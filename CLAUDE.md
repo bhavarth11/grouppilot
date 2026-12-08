@@ -3,7 +3,8 @@
 Every Claude session working in this repo follows these. Round 2 deliverables are due 24 Dec 2026, 23:59 IST.
 
 ## Who owns what
-A PR may only touch its owner's folders. The PR title prefix says who you are, and CI enforces it
+A PR may only touch its owner's folders, plus the two generated exports `contracts/tools.anthropic.json` and
+`contracts/openapi.json`, which any PR may commit. The PR title prefix says who you are, and CI enforces it
 (`scripts/check_ownership.py`).
 
 | Prefix | Owner | Folders |
