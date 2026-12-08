@@ -35,8 +35,12 @@ network. Set the key (see `.env.example`) to run the live Claude copilot over th
 2. Click **Plan from brief**. The copilot reads the trip, searches flights out and back from each city
    (landing before the 2 pm kickoff), a 4-star hotel with a conference hall, and transfers; then builds one
    quote, split by payer, checked against the ₹32,000 a head budget.
-3. Type **book it**. The change panel shows every step in order, the exact total and the checks. Approve it.
-   Execution (with rollback) is next on the build plan.
+3. Type **book it**. The change panel shows every step in order, the exact total and the checks.
+4. Approve it. Execution runs the reversible steps first (fare and price re-checks, hotel and transfer
+   bookings) and the low-cost ticketing last, and the page shows each step as it finishes.
+5. To show a failure, arm one before approving, e.g.
+   `curl -X POST localhost:8001/sim/fail-next -H 'Content-Type: application/json' -d '{"endpoint":"Air.Ticket","mode":"error"}'`.
+   Execution stops, cancels what it already booked, and the change ends as rolled back.
 
 `make demo` resets the mock and reloads both trips between takes.
 
@@ -45,9 +49,9 @@ network. Set the key (see `.env.example`) to run the live Claude copilot over th
 | Part | Status |
 |---|---|
 | TBO Air (Authenticate, Search, FareQuote) | Mock that mirrors TBO's paths and fields, and its limits: 9 passengers a search, at most 9 seats shown, low-cost fares can't be held, TraceId lasts 15 minutes |
-| TBO Air (Book, Ticket, GetBookingDetails, change requests) | Builder 1, 9 to 13 Dec |
+| TBO Air (Book, Ticket, GetBookingDetails, ReleasePNR, cancellation charges, change requests) | Mock on TBO's paths: Book holds full-service fares only, LCC books and tickets in one call, seats sell out, holds expire at LastTicketDate, change requests move through pending to done |
 | TBO Hotel (code list, details, search, PreBook) | Mock that mirrors TBO's paths and fields; PreBook can move the price |
-| TBO Hotel (Book, BookingDetail, Cancel) | Builder 1, 9 to 13 Dec |
+| TBO Hotel (Book, BookingDetail, Cancel) | Mock on TBO's paths, with cancel charges by each rate's policy |
 | Transfers | Our own API shape (`/TransferAPI/*`), not TBO's |
 | `/sim/*` | Our demo controls: clock, failure switches, price moves, flight cancellations |
 | GST on hotel rooms | Modelled as 5% up to ₹7,500 a night, 18% above |
