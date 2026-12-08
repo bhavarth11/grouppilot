@@ -74,6 +74,23 @@ export default function TripPage() {
     }
   }
 
+  // A bot (MCP) links the agent here with ?change=chg_… so they can review and approve that change.
+  useEffect(() => {
+    const changeId = new URLSearchParams(window.location.search).get("change");
+    if (!changeId || !/^chg_[0-9a-f]+$/.test(changeId)) return;
+    (async () => {
+      try {
+        const pv = await api<Preview>(`/changes/${changeId}`);
+        if (pv.diff.trip_id !== id) return;
+        setPreview(pv);
+        const p = await api<Progress>(`/trips/${id}/changes/${changeId}/progress`);
+        if (!["proposed", "approved"].includes(p.status)) setProgress(p);
+      } catch (e) {
+        setNote(`Couldn't open change ${changeId}: ${String(e)}`);
+      }
+    })();
+  }, [id]);
+
   useEffect(() => {
     refresh().catch((e) => setNote(String(e)));
   }, [refresh]);

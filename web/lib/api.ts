@@ -69,6 +69,7 @@ export type Check = { name: string; ok: boolean; detail: string };
 export type Preview = {
   diff: {
     change_id: string;
+    trip_id: string;
     summary: string;
     ops: Op[];
     total_charge_paise: number;
