@@ -400,6 +400,24 @@ def _air_ticket_lookup(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any
     return _air_lookup_by_trace(ctx, op, step, "Ticketed")
 
 
+def _air_change_request(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    """Full cancellation of a ticketed PNR whose flight the airline cancelled: a refund with no charge. TBO works
+    it offline, so the booking becomes pending_airline until GetChangeRequestStatus says Completed."""
+    try:
+        out = _air_resp_inner(call(get_tbo().air_send_change_request, op.params["tbo_booking_id"], 1, 2, None,
+                                   "Flight cancelled by the airline: full refund"))
+        crs = [x["ChangeRequestId"] for x in out.get("TicketCRInfo") or []]
+    except StepFailed as e:
+        if "already open" not in str(e):
+            raise
+        crs = []  # our earlier call got through before a timeout: the request is already with the airline
+    b = ctx.s.get(m.Booking, op.params["booking_id"])
+    if b:
+        b.status = "pending_airline"
+        b.data = {**b.data, "change_requests": (b.data.get("change_requests") or []) + crs}
+    return {"change_requests": crs, "pnr": op.params.get("pnr")}
+
+
 def _transfer_book(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
     opt = ctx.option(op.params["option_id"])
     people = ctx.travellers(ctx.quote_travellers(op.params["option_id"]))
@@ -506,6 +524,7 @@ HANDLERS: dict[str, Handler] = {
     "air.farequote": Handler(_air_farequote),
     "air.hold": Handler(_air_hold, _air_hold_lookup, _air_release),
     "air.ticket": Handler(_air_ticket, _air_ticket_lookup),
+    "air.change_request": Handler(_air_change_request),
     "transfer.book": Handler(_transfer_book, _transfer_lookup, _transfer_cancel),
     "group_desk.request": Handler(_group_desk, None, _group_desk_withdraw),
     "ledger.post": Handler(_ledger),
