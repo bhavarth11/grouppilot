@@ -1,7 +1,7 @@
 {
   "trip_id": "trp_zenith_goa",
   "source": "synthesized from the scripted copilot (no model)",
-  "recorded_at": "2026-12-08T18:18:04",
+  "recorded_at": "2026-12-10T14:37:50",
   "turns": [
     {
       "user": "Plan this from the brief",
@@ -479,7 +479,7 @@
               "id": "toolu_synth_023",
               "name": "propose_booking",
               "input": {
-                "quote_id": "q_3cfdab42f6"
+                "quote_id": "q_fbd9491094"
               }
             }
           ],
