@@ -14,6 +14,11 @@ exactly as they ran. Recordings come from two places:
     # replay a recording against a fresh mock and grade it
     uv run python -m grouppilot.copilot.recorder grade zenith.json
 
+    # the regression suite in copilot/suite.py: fifteen conversations, written to tests/copilot/recordings/
+    uv run python -m grouppilot.copilot.recorder suite record            # live, needs the key
+    uv run python -m grouppilot.copilot.recorder suite synthesize        # scripted, no key
+    uv run python -m grouppilot.copilot.recorder suite grade zenith_disruption
+
 Each run starts from a fresh SQLite database, both seeded trips and a fresh in-process mock TBO, so option ids
 (F1, H1, T1...) come out the same every time and a recording replays exactly.
 """
@@ -32,6 +37,8 @@ from typing import Any
 from sqlalchemy.orm import Session
 
 from ..core import models as m
+
+RECORDINGS = Path(__file__).resolve().parents[2] / "tests" / "copilot" / "recordings"
 
 # ---------------------------------------------------------------- fake responses
 
@@ -150,12 +157,51 @@ def tool_results(s: Session, trip_id: str) -> list[Any]:
     return out
 
 
+# ---------------------------------------------------------------- things that happen between turns
+
+
+def is_action(turn: Any) -> bool:
+    return isinstance(turn, dict) and "do" in turn
+
+
+def do_action(trip_id: str, action: dict[str, Any]) -> dict[str, Any]:
+    """Run a step that happens outside the chat (see copilot/suite.py) and return it as stored in a recording."""
+    from ..core import db
+
+    if action["do"] == "approve_and_execute":
+        from ..safewrite.approve import approve
+        from ..safewrite.execute import execute
+
+        with db.session_scope() as s:
+            ch = (s.query(m.Change).filter_by(trip_id=trip_id, status="proposed")
+                  .order_by(m.Change.created_at.desc()).first())
+            if ch is None:
+                raise RuntimeError("Nothing to approve: the conversation didn't propose a change.")
+            change_id, token = ch.id, approve(s, ch.id, "agent").token
+        with db.session_scope() as s:
+            status = execute(s, change_id, token)["status"]
+        if status != "done":
+            raise RuntimeError(f"Change {change_id} executed as {status}, not done.")
+        return {"do": "approve_and_execute"}
+    if action["do"] == "cancel_flight":
+        from ..adapters.tbo import get_tbo
+
+        tbo = get_tbo()
+        body = {k: action[k] for k in ("airline", "number", "date")}
+        r = tbo.http.post(f"{tbo.s.tbo_air_base_url}/sim/cancel-flight", json=body)
+        r.raise_for_status()
+        if not r.json().get("affected_booking_ids"):
+            raise RuntimeError(f"Cancelling {body} hit no booking on this trip.")
+        return {"do": "cancel_flight", **body}
+    raise ValueError(f"Unknown action {action['do']!r}")
+
+
 # ---------------------------------------------------------------- synthesize from the scripted copilot
 
 SOLO = {"get_trip", "build_quote", "revise_quote", "propose_booking", "find_travellers"}
 
 
-def synthesize(trip_id: str, messages: list[str]) -> dict[str, Any]:
+def synthesize(trip_id: str, messages: list[Any]) -> dict[str, Any]:
     """Run the scripted copilot and write its tool calls as Claude responses: one response per dependent step,
     independent searches batched into one response, then the scripted reply as the final text."""
     from ..core import db
@@ -165,13 +211,24 @@ def synthesize(trip_id: str, messages: list[str]) -> dict[str, Any]:
     fresh_world()
     turns = []
     real_call = registry.call
+    depth: list[str] = []
     n = 0
     for text in messages:
+        if is_action(text):
+            turns.append(do_action(trip_id, text))
+            continue
         calls: list[tuple[str, dict[str, Any]]] = []
 
         def spy(ctx: Any, name: str, args: dict[str, Any], calls: list[Any] = calls) -> Any:
-            calls.append((name, json.loads(json.dumps(args, default=str))))
-            return real_call(ctx, name, args)
+            # Only the copilot's own calls: a tool that calls another tool inside (propose_rebooking searches
+            # flights) is still one call to Claude.
+            if not depth:
+                calls.append((name, json.loads(json.dumps(args, default=str))))
+            depth.append(name)
+            try:
+                return real_call(ctx, name, args)
+            finally:
+                depth.pop()
 
         registry.call = spy
         try:
@@ -203,7 +260,7 @@ def synthesize(trip_id: str, messages: list[str]) -> dict[str, Any]:
 # ---------------------------------------------------------------- record live, replay, grade
 
 
-def record(trip_id: str, messages: list[str]) -> dict[str, Any]:
+def record(trip_id: str, messages: list[Any]) -> dict[str, Any]:
     from ..config import get_settings
     from ..core import db
     from . import live, service
@@ -215,6 +272,9 @@ def record(trip_id: str, messages: list[str]) -> dict[str, Any]:
     fresh_world()
     turns = []
     for text in messages:
+        if is_action(text):
+            turns.append(do_action(trip_id, text))
+            continue
         rec = RecordingClient(live.make_client())
         with db.session_scope() as s:
             out = service.chat(s, trip_id, text, client=rec)
@@ -225,29 +285,48 @@ def record(trip_id: str, messages: list[str]) -> dict[str, Any]:
 
 
 def replay(recording: dict[str, Any], grade_turns: bool = True) -> list[dict[str, Any]]:
-    """Replay a recording through the live loop on a fresh world. Returns each turn's output and failures."""
+    """Replay a recording through the live loop on a fresh world. Returns each chat turn's output and failures;
+    actions between turns (approve and execute, an airline cancellation) run again as they did when recorded."""
     from ..config import get_settings
     from ..core import db
     from . import checks, service
 
     get_settings().copilot_mode = "live"
     trip_id = recording["trip_id"]
-    results = []
-    for i, turn in enumerate(recording["turns"]):
+    results: list[dict[str, Any]] = []
+    for turn in recording["turns"]:
+        if is_action(turn):
+            do_action(trip_id, turn)
+            continue
         client = ReplayClient(turn["responses"])
         with db.session_scope() as s:
             out = service.chat(s, trip_id, turn["user"], client=client)
         failures: list[str] = []
-        if grade_turns and not checks.BOOK.search(turn["user"]):
+        if grade_turns:
             with db.session_scope() as s:
-                failures = checks.check_turn(s, trip_id, out["reply"], tool_results(s, trip_id), refine=i > 0)
+                failures = checks.grade(s, trip_id, turn["user"], out, tool_results(s, trip_id),
+                                        refine=bool(results))
         if client.responses:
             failures.append(f"{len(client.responses)} recorded responses were never used.")
         results.append({**out, "user": turn["user"], "failures": failures, "requests": client.requests})
     return results
 
 
+def grade_file(path: Path) -> int:
+    fresh_world()
+    bad = 0
+    print(f"\n== {path.stem}")
+    for r in replay(json.loads(path.read_text())):
+        print(f">> {r['user']}: {len(r['steps'])} steps, " + ("OK" if not r["failures"] else "FAILED"))
+        for f in r["failures"]:
+            print(f"   ✗ {f}")
+        bad += len(r["failures"])
+    return bad
+
+
 def main(argv: list[str] | None = None) -> int:
+    from . import suite
+
     p = argparse.ArgumentParser(prog="python -m grouppilot.copilot.recorder")
     sub = p.add_subparsers(dest="cmd", required=True)
     for name in ("record", "synthesize"):
@@ -257,21 +336,28 @@ def main(argv: list[str] | None = None) -> int:
         sp.add_argument("--out", required=True)
     g = sub.add_parser("grade")
     g.add_argument("path")
+    st = sub.add_parser("suite", help="record, synthesize or grade the conversations in copilot/suite.py")
+    st.add_argument("action", choices=("record", "synthesize", "grade"))
+    st.add_argument("names", nargs="*", help="only these conversations (default: all)")
     a = p.parse_args(argv)
 
+    if a.cmd == "suite":
+        bad = 0
+        for conv in suite.by_name(a.names):
+            path = RECORDINGS / f"{conv['name']}.json"
+            if a.action != "grade":
+                make = record if a.action == "record" else synthesize
+                rec = make(conv["trip_id"], conv["turns"])
+                path.write_text(json.dumps(rec, indent=2, ensure_ascii=False) + "\n")
+            bad += grade_file(path)
+        print(f"\n{'All conversations pass.' if not bad else f'{bad} failures.'}")
+        return 1 if bad else 0
     if a.cmd in ("record", "synthesize"):
         rec = record(a.trip_id, a.messages) if a.cmd == "record" else synthesize(a.trip_id, a.messages)
         Path(a.out).write_text(json.dumps(rec, indent=2, ensure_ascii=False) + "\n")
         print(f"Wrote {a.out}")
         a.path = a.out
-    fresh_world()
-    bad = 0
-    for r in replay(json.loads(Path(a.path).read_text())):
-        print(f"\n>> {r['user']}: {len(r['steps'])} steps, " + ("OK" if not r["failures"] else "FAILED"))
-        for f in r["failures"]:
-            print(f"   ✗ {f}")
-        bad += len(r["failures"])
-    return 1 if bad else 0
+    return 1 if grade_file(Path(a.path)) else 0
 
 
 if __name__ == "__main__":

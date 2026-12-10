@@ -1,0 +1,318 @@
+{
+  "trip_id": "trp_zenith_goa",
+  "source": "synthesized from the scripted copilot (no model)",
+  "recorded_at": "2026-12-10T14:37:52",
+  "turns": [
+    {
+      "user": "Put together flights, hotel and transfers for the Zenith offsite, within the brief",
+      "responses": [
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_001",
+              "name": "get_trip",
+              "input": {
+                "trip_id": "trp_zenith_goa"
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_002",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "origin": "BOM",
+                "destination": "GOI",
+                "date": "2027-01-14",
+                "pax": 12,
+                "arrive_by": "14:00"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_003",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "origin": "GOI",
+                "destination": "BOM",
+                "date": "2027-01-16",
+                "pax": 12
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_004",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "city_code": "GOA-IN",
+                "date": "2027-01-14",
+                "pax": 12
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_005",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "city_code": "GOA-IN",
+                "date": "2027-01-16",
+                "pax": 12
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_006",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "origin": "BLR",
+                "destination": "GOI",
+                "date": "2027-01-14",
+                "pax": 9,
+                "arrive_by": "14:00"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_007",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "origin": "GOI",
+                "destination": "BLR",
+                "date": "2027-01-16",
+                "pax": 9
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_008",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "city_code": "GOA-IN",
+                "date": "2027-01-14",
+                "pax": 9
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_009",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "city_code": "GOA-IN",
+                "date": "2027-01-16",
+                "pax": 9
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_010",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "origin": "DEL",
+                "destination": "GOI",
+                "date": "2027-01-14",
+                "pax": 7,
+                "arrive_by": "14:00"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_011",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "origin": "GOI",
+                "destination": "DEL",
+                "date": "2027-01-16",
+                "pax": 7
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_012",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "city_code": "GOA-IN",
+                "date": "2027-01-14",
+                "pax": 7
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_013",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "city_code": "GOA-IN",
+                "date": "2027-01-16",
+                "pax": 7
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_014",
+              "name": "search_hotels",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "city_code": "GOA-IN",
+                "check_in": "2027-01-14",
+                "check_out": "2027-01-16",
+                "rooms": 14
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_015",
+              "name": "build_quote",
+              "input": {
+                "trip_id": "trp_zenith_goa",
+                "items": [
+                  {
+                    "option_id": "F1",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "F6",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "T2",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "T5",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "F8",
+                    "travellers": "origin:BLR"
+                  },
+                  {
+                    "option_id": "F11",
+                    "travellers": "origin:BLR"
+                  },
+                  {
+                    "option_id": "T8",
+                    "travellers": "origin:BLR"
+                  },
+                  {
+                    "option_id": "T11",
+                    "travellers": "origin:BLR"
+                  },
+                  {
+                    "option_id": "F12",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "F15",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "T14",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "T17",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "H1",
+                    "travellers": "all"
+                  }
+                ]
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "end_turn",
+          "content": [
+            {
+              "type": "text",
+              "text": "Quote ready: ₹6,38,529 for 28 travellers, ₹22,805 a head. That's ₹9,195 a head under the ₹32,000 budget.\n\nBOM (12): out on 6E 5317 landing 07:25, ₹5,690 a head (low-cost, ticketed once paid); back on QP 1122 at 19:10.\nBLR (9): out on IX 2817 landing 11:30, ₹4,470 a head (low-cost, ticketed once paid); back on IX 2818 at 18:45.\nDEL (7): out on 6E 2134 landing 08:20, ₹8,330 a head (low-cost, ticketed once paid); back on 6E 2135 at 12:05.\nEveryone: Sea Breeze Resort Candolim (4-star, Candolim, Goa), 14 x Deluxe Room, Garden View, free cancellation until 06 Jan 23:59. Conference hall for 60, 400 m to the beach.\nAirport transfers both ways, one vehicle set per arriving flight.\n\nWho pays: Zenith Pharma Ltd ₹5,87,157; Neha Sharma ₹29,658; Rohan Kulkarni ₹21,714.\n\nWatch out:\n- Low-cost fares can't be held: 6E 5317, QP 1122, IX 2817, IX 2818, 6E 2134, 6E 2135. Their seats are only safe once paid, so they are ticketed last.\n- TBO books at most 9 travellers to a PNR, so these split: 6E 5317 (12 travellers, 2 PNRs), QP 1122 (12 travellers, 2 PNRs). Seats are confirmed at FareQuote.\n\nSay \"book it\" and I'll put this up for your approval. Nothing is booked until you approve."
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      ],
+      "reply": "Quote ready: ₹6,38,529 for 28 travellers, ₹22,805 a head. That's ₹9,195 a head under the ₹32,000 budget.\n\nBOM (12): out on 6E 5317 landing 07:25, ₹5,690 a head (low-cost, ticketed once paid); back on QP 1122 at 19:10.\nBLR (9): out on IX 2817 landing 11:30, ₹4,470 a head (low-cost, ticketed once paid); back on IX 2818 at 18:45.\nDEL (7): out on 6E 2134 landing 08:20, ₹8,330 a head (low-cost, ticketed once paid); back on 6E 2135 at 12:05.\nEveryone: Sea Breeze Resort Candolim (4-star, Candolim, Goa), 14 x Deluxe Room, Garden View, free cancellation until 06 Jan 23:59. Conference hall for 60, 400 m to the beach.\nAirport transfers both ways, one vehicle set per arriving flight.\n\nWho pays: Zenith Pharma Ltd ₹5,87,157; Neha Sharma ₹29,658; Rohan Kulkarni ₹21,714.\n\nWatch out:\n- Low-cost fares can't be held: 6E 5317, QP 1122, IX 2817, IX 2818, 6E 2134, 6E 2135. Their seats are only safe once paid, so they are ticketed last.\n- TBO books at most 9 travellers to a PNR, so these split: 6E 5317 (12 travellers, 2 PNRs), QP 1122 (12 travellers, 2 PNRs). Seats are confirmed at FareQuote.\n\nSay \"book it\" and I'll put this up for your approval. Nothing is booked until you approve."
+    },
+    {
+      "user": "Looks good, go ahead",
+      "responses": [
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_016",
+              "name": "propose_booking",
+              "input": {
+                "quote_id": "q_087a9b471c"
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "end_turn",
+          "content": [
+            {
+              "type": "text",
+              "text": "Booking proposed: ₹6,38,529 in 24 steps. Everything that can be undone runs first; the 8 ticketing steps that can't be undone run last. First deadline: Free cancellation at Sea Breeze Resort Candolim: 06 Jan 23:59. Review it in the change panel and approve when you're happy. Nothing is booked until then."
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      ],
+      "reply": "Booking proposed: ₹6,38,529 in 24 steps. Everything that can be undone runs first; the 8 ticketing steps that can't be undone run last. First deadline: Free cancellation at Sea Breeze Resort Candolim: 06 Jan 23:59. Review it in the change panel and approve when you're happy. Nothing is booked until then."
+    }
+  ]
+}

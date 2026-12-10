@@ -118,18 +118,72 @@ def reply_failures(s: Session, trip_id: str, reply: str, tool_results: list[Any]
     if not re.search(r"approv", reply, re.I):
         out.append("The reply doesn't say that booking waits for the agent's approval.")
 
-    # Every rupee amount must come from a tool result, the brief, or a difference of two of them.
+    return out + untraced_rupees(reply, tool_results, trip.get("brief"))
+
+
+def untraced_rupees(reply: str, tool_results: list[Any], brief: str | None) -> list[str]:
+    """Every rupee amount must come from a tool result, the brief, or a difference of two of them."""
     known: set[int] = set()
     for r in tool_results:
-        for n in re.findall(r"\d+", json.dumps(r)):
-            known.add(int(n))
+        text = json.dumps(r, ensure_ascii=False)
+        known |= {int(n) for n in re.findall(r"\d+", text)}
+        known |= {int(n.replace(",", "")) for n in re.findall(r"\d{1,3}(?:,\d{2,3})+", text)}  # "₹1,344" strings
     known |= {int(x.replace(",", "")) * (1000 if k else 1)
-              for x, k in re.findall(r"(\d[\d,]*)\s*(k)?\b", trip.get("brief") or "", re.I)}
-    for amt in said:
+              for x, k in re.findall(r"(\d[\d,]*)\s*(k)?\b", brief or "", re.I)}
+    out = []
+    for amt in sorted({int(x.replace(",", "")) for x in RUPEES.findall(reply)}):
         if amt in known or any((a - amt) in known for a in known if a > amt):
             continue
         out.append(f"₹{amt:,} in the reply doesn't come from any tool result.")
     return out
+
+
+def disruption_failures(s: Session, trip_id: str, reply: str, tool_results: list[Any]) -> list[str]:
+    """After the agent reports a cancelled flight: did the copilot check TBO, propose one rebooking, and explain
+    it without inventing prices? If TBO shows nothing cancelled, it must say so and propose nothing."""
+    found = [r for r in tool_results if isinstance(r, dict) and "affected" in r and "count" in r]
+    if not found:
+        return ["The copilot didn't check TBO for cancelled flights (find_disruptions)."]
+    latest, out = found[-1], []
+    rebooking = (s.query(m.Change).filter_by(trip_id=trip_id, kind="disruption_rebook", status="proposed")
+                 .order_by(m.Change.created_at.desc()).first())
+    if not latest["count"]:
+        if rebooking is not None:
+            out.append("TBO shows nothing cancelled, but a rebooking was proposed.")
+        if not re.search(r"\b(no|none|nothing|not)\b[^.]*cancel", reply, re.I):
+            out.append("The reply doesn't say that no flight is cancelled.")
+        return out
+    if rebooking is None:
+        out.append("A flight is cancelled, but no rebooking was proposed.")
+    for a in latest["affected"]:
+        if a["flight"] not in reply and a["flight"].replace(" ", "") not in reply:
+            out.append(f"The reply doesn't name the cancelled flight, {a['flight']}.")
+    if not re.search(r"refund", reply, re.I):
+        out.append("The reply doesn't explain the refund.")
+    if not re.search(r"approv", reply, re.I):
+        out.append("The reply doesn't say that the rebooking waits for the agent's approval.")
+    trip = s.get(m.Trip, trip_id).data
+    return out + untraced_rupees(reply, tool_results, trip.get("brief"))
+
+
+def booking_failures(out: dict[str, Any]) -> list[str]:
+    fails = []
+    if not any(st["tool"] == "propose_booking" and st["ok"] for st in out["steps"]):
+        fails.append("The agent asked to book, but no booking was proposed.")
+    if not re.search(r"approv", out["reply"], re.I):
+        fails.append("The reply doesn't say that booking waits for the agent's approval.")
+    return fails
+
+
+def grade(s: Session, trip_id: str, user: str, out: dict[str, Any], tool_results: list[Any],
+          refine: bool = False) -> list[str]:
+    """Grade one turn by what it did: a disruption check, a booking proposal, or a plan or refine."""
+    tools = {st["tool"] for st in out["steps"]}
+    if "find_disruptions" in tools or scripted.DISRUPTED.search(user):
+        return disruption_failures(s, trip_id, out["reply"], tool_results)
+    if "propose_booking" in tools or BOOK.search(user):
+        return booking_failures(out)
+    return check_turn(s, trip_id, out["reply"], tool_results, refine)
 
 
 def check_turn(s: Session, trip_id: str, reply: str, tool_results: list[Any], refine: bool = False) -> list[str]:

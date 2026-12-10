@@ -1,0 +1,338 @@
+{
+  "trip_id": "trp_udaipur_wedding",
+  "source": "synthesized from the scripted copilot (no model)",
+  "recorded_at": "2026-12-10T14:38:02",
+  "turns": [
+    {
+      "user": "Plan this from the brief",
+      "responses": [
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_001",
+              "name": "get_trip",
+              "input": {
+                "trip_id": "trp_udaipur_wedding"
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_002",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "origin": "DEL",
+                "destination": "UDR",
+                "date": "2027-02-12",
+                "pax": 20,
+                "arrive_by": "16:00"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_003",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "origin": "UDR",
+                "destination": "DEL",
+                "date": "2027-02-14",
+                "pax": 20
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_004",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "city_code": "UDR-IN",
+                "date": "2027-02-12",
+                "pax": 20
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_005",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "city_code": "UDR-IN",
+                "date": "2027-02-14",
+                "pax": 20
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_006",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "origin": "BOM",
+                "destination": "UDR",
+                "date": "2027-02-12",
+                "pax": 20,
+                "arrive_by": "16:00"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_007",
+              "name": "search_flights",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "origin": "UDR",
+                "destination": "BOM",
+                "date": "2027-02-14",
+                "pax": 20
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_008",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "city_code": "UDR-IN",
+                "date": "2027-02-12",
+                "pax": 20
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_009",
+              "name": "search_transfers",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "city_code": "UDR-IN",
+                "date": "2027-02-14",
+                "pax": 20
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_010",
+              "name": "search_hotels",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "city_code": "UDR-IN",
+                "check_in": "2027-02-12",
+                "check_out": "2027-02-14",
+                "rooms": 20
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_011",
+              "name": "search_hotels",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "city_code": "UDR-IN",
+                "check_in": "2027-02-12",
+                "check_out": "2027-02-14",
+                "rooms": 10
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_012",
+              "name": "search_hotels",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "city_code": "UDR-IN",
+                "check_in": "2027-02-12",
+                "check_out": "2027-02-14",
+                "rooms": 10
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_013",
+              "name": "build_quote",
+              "input": {
+                "trip_id": "trp_udaipur_wedding",
+                "items": [
+                  {
+                    "option_id": "F1",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "F3",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "T2",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "T5",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "F4",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "F6",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "T8",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "T11",
+                    "travellers": "origin:BOM"
+                  },
+                  {
+                    "option_id": "H3",
+                    "travellers": "origin:DEL"
+                  },
+                  {
+                    "option_id": "H11",
+                    "travellers": "origin:BOM"
+                  }
+                ]
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "end_turn",
+          "content": [
+            {
+              "type": "text",
+              "text": "Quote ready: ₹13,15,932 for 40 travellers, ₹32,898 a head.\n\nDEL (20): out on 6E 2471 landing 07:50, ₹7,370 a head (low-cost, ticketed once paid); back on 6E 2472 at 15:40.\nBOM (20): out on 6E 5123 landing 09:00, ₹7,330 a head (low-cost, ticketed once paid); back on 6E 5124 at 17:05.\nThe DEL group: Aravalli Palace Resort (5-star, Fateh Sagar, Udaipur), 10 x Palace Room, free cancellation until 21 Jan 23:59. Lawns for 300, wedding team on site.\nThe BOM group: Fateh Garden Hotel (4-star, Fateh Sagar, Udaipur), 10 x Deluxe Room, free cancellation until 04 Feb 23:59. Five minutes from Aravalli Palace.\nAirport transfers both ways, one vehicle set per arriving flight.\n\nWho pays: Sharma family (host) ₹6,07,764; Mehta family (host) ₹4,37,685; Khanna household ₹80,531; Malhotra household ₹80,531, and 2 more.\n\nWatch out:\n- Low-cost fares can't be held: 6E 2471, 6E 2472, 6E 5123, 6E 5124. Their seats are only safe once paid, so they are ticketed last.\n- TBO books at most 9 travellers to a PNR, so these split: 6E 2471 (20 travellers, 3 PNRs), 6E 2472 (20 travellers, 3 PNRs), 6E 5123 (20 travellers, 3 PNRs), 6E 5124 (20 travellers, 3 PNRs). Seats are confirmed at FareQuote.\n- Infant fares are an estimate until FareQuote.\n\nSay \"book it\" and I'll put this up for your approval. Nothing is booked until you approve."
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      ],
+      "reply": "Quote ready: ₹13,15,932 for 40 travellers, ₹32,898 a head.\n\nDEL (20): out on 6E 2471 landing 07:50, ₹7,370 a head (low-cost, ticketed once paid); back on 6E 2472 at 15:40.\nBOM (20): out on 6E 5123 landing 09:00, ₹7,330 a head (low-cost, ticketed once paid); back on 6E 5124 at 17:05.\nThe DEL group: Aravalli Palace Resort (5-star, Fateh Sagar, Udaipur), 10 x Palace Room, free cancellation until 21 Jan 23:59. Lawns for 300, wedding team on site.\nThe BOM group: Fateh Garden Hotel (4-star, Fateh Sagar, Udaipur), 10 x Deluxe Room, free cancellation until 04 Feb 23:59. Five minutes from Aravalli Palace.\nAirport transfers both ways, one vehicle set per arriving flight.\n\nWho pays: Sharma family (host) ₹6,07,764; Mehta family (host) ₹4,37,685; Khanna household ₹80,531; Malhotra household ₹80,531, and 2 more.\n\nWatch out:\n- Low-cost fares can't be held: 6E 2471, 6E 2472, 6E 5123, 6E 5124. Their seats are only safe once paid, so they are ticketed last.\n- TBO books at most 9 travellers to a PNR, so these split: 6E 2471 (20 travellers, 3 PNRs), 6E 2472 (20 travellers, 3 PNRs), 6E 5123 (20 travellers, 3 PNRs), 6E 5124 (20 travellers, 3 PNRs). Seats are confirmed at FareQuote.\n- Infant fares are an estimate until FareQuote.\n\nSay \"book it\" and I'll put this up for your approval. Nothing is booked until you approve."
+    },
+    {
+      "user": "Book it",
+      "responses": [
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_014",
+              "name": "propose_booking",
+              "input": {
+                "quote_id": "q_aa5ef2f2c2"
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "end_turn",
+          "content": [
+            {
+              "type": "text",
+              "text": "Booking proposed: ₹13,15,932 in 26 steps. Everything that can be undone runs first; the 12 ticketing steps that can't be undone run last. First deadline: Free cancellation at Aravalli Palace Resort: 21 Jan 23:59. Review it in the change panel and approve when you're happy. Nothing is booked until then."
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      ],
+      "reply": "Booking proposed: ₹13,15,932 in 26 steps. Everything that can be undone runs first; the 12 ticketing steps that can't be undone run last. First deadline: Free cancellation at Aravalli Palace Resort: 21 Jan 23:59. Review it in the change panel and approve when you're happy. Nothing is booked until then."
+    },
+    {
+      "do": "approve_and_execute"
+    },
+    {
+      "do": "cancel_flight",
+      "airline": "6E",
+      "number": "2471",
+      "date": "2027-02-12"
+    },
+    {
+      "user": "The flight from Delhi got cancelled",
+      "responses": [
+        {
+          "stop_reason": "tool_use",
+          "content": [
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_015",
+              "name": "find_disruptions",
+              "input": {
+                "trip_id": "trp_udaipur_wedding"
+              }
+            },
+            {
+              "type": "tool_use",
+              "id": "toolu_synth_016",
+              "name": "propose_rebooking",
+              "input": {
+                "trip_id": "trp_udaipur_wedding"
+              }
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        },
+        {
+          "stop_reason": "end_turn",
+          "content": [
+            {
+              "type": "text",
+              "text": "6E 2471 DEL-UDR on 12 Feb is cancelled by the airline: 9 travellers on PNR WLQE9W (ticketed).\n6E 2471 DEL-UDR on 12 Feb is cancelled by the airline: 9 travellers on PNR 7EPRDD (ticketed).\n6E 2471 DEL-UDR on 12 Feb is cancelled by the airline: 2 travellers on PNR K3UFC8 (ticketed).\n\nI'd move the 20 on 6E 2471 to AI 471, leaving 10:05 and landing 11:30 on 12 Feb, at ₹10,770 a head (full-service, held first).\n\nRefunds: ₹1,53,122, through a change request with the airline at no charge. New fares: ₹2,15,400.\nNet for each payer: Sharma family (host) pays ₹51,036 more; Khanna household pays ₹5,621 more; Malhotra household pays ₹5,621 more.\n- 20 travellers moved to AI 471 DEL-UDR on 12 Feb, landing 11:30\n- Hotel nights and transfers kept as booked (same arrival day)\n\nThe change has 12 steps; 6 can't be undone and run last. Review it in the change panel and approve when you're happy. Nothing changes until you approve."
+            }
+          ],
+          "model": "claude-opus-5-5",
+          "usage": {
+            "input_tokens": 0,
+            "output_tokens": 0
+          }
+        }
+      ],
+      "reply": "6E 2471 DEL-UDR on 12 Feb is cancelled by the airline: 9 travellers on PNR WLQE9W (ticketed).\n6E 2471 DEL-UDR on 12 Feb is cancelled by the airline: 9 travellers on PNR 7EPRDD (ticketed).\n6E 2471 DEL-UDR on 12 Feb is cancelled by the airline: 2 travellers on PNR K3UFC8 (ticketed).\n\nI'd move the 20 on 6E 2471 to AI 471, leaving 10:05 and landing 11:30 on 12 Feb, at ₹10,770 a head (full-service, held first).\n\nRefunds: ₹1,53,122, through a change request with the airline at no charge. New fares: ₹2,15,400.\nNet for each payer: Sharma family (host) pays ₹51,036 more; Khanna household pays ₹5,621 more; Malhotra household pays ₹5,621 more.\n- 20 travellers moved to AI 471 DEL-UDR on 12 Feb, landing 11:30\n- Hotel nights and transfers kept as booked (same arrival day)\n\nThe change has 12 steps; 6 can't be undone and run last. Review it in the change panel and approve when you're happy. Nothing changes until you approve."
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "trip_id": "trp_udaipur_wedding",
   "source": "synthesized from the scripted copilot (no model)",
-  "recorded_at": "2026-12-08T18:18:07",
+  "recorded_at": "2026-12-10T14:37:59",
   "turns": [
     {
       "user": "Plan this from the brief",
@@ -338,7 +338,7 @@
               "id": "toolu_synth_017",
               "name": "propose_booking",
               "input": {
-                "quote_id": "q_9fc493ec68"
+                "quote_id": "q_5bf4a96c17"
               }
             }
           ],
