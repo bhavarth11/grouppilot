@@ -41,7 +41,7 @@ export function Topbar() {
   }, []);
 
   return (
-    <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-white/85 px-5 backdrop-blur-md">
+    <header data-tour-chrome className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-line bg-white/85 px-5 backdrop-blur-md">
       <div className="flex min-w-0 items-center gap-1.5 text-[13.5px]">
         <Link href={parts[0] ? `/${parts[0]}` : "/"} className={trip ? "text-muted hover:text-ink" : "font-medium text-ink"}>
           {TITLES[parts[0] ?? ""] ?? "GroupPilot"}

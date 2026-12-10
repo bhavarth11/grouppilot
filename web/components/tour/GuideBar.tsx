@@ -94,7 +94,7 @@ export function GuideBar() {
 
   const step = tour.step!;
   return (
-    <div ref={ref} className="sticky top-14 z-20 flex items-center gap-4 border-b border-line bg-white/95 px-5 py-2 backdrop-blur-md">
+    <div ref={ref} data-tour-chrome className="sticky top-14 z-20 flex items-center gap-4 border-b border-line bg-white/95 px-5 py-2 backdrop-blur-md">
       <div className="relative">
         <button onClick={() => setMenu(menu === "steps" ? null : "steps")} className="flex items-center gap-1.5 rounded-md px-1.5 py-1 text-[12.5px] font-semibold hover:bg-slate-100">
           <Compass className="h-4 w-4 text-brand" />

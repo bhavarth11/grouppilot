@@ -1,12 +1,13 @@
 // Keeps one demo's state together on a serverless host.
 //
 // On Vercel the API runs as stateless function instances, each with its own in-memory TBO mock and SQLite file.
-// The browser carries the version of the demo state it last saw (x-gp-state). Any instance that is behind loads
-// that snapshot before answering, and every write names the version it will create (x-gp-next), which the
-// instance saves when the write finishes. Locally (one API process) this is switched off.
+// Each browser gets its own lineage of versions, "<session>.<n>", where n = 0 is the freshly seeded demo. Every
+// request carries the version this browser last saw (x-gp-state), and every write names the version it will
+// create (x-gp-next), which the instance saves when the write finishes. An instance holding anything else loads
+// that snapshot before answering, so two visitors never share state. Locally (one API process) this is off.
 
 const ON = process.env.NEXT_PUBLIC_STATE_SYNC === "1";
-const KEY = "gp-state-v1";
+const KEY = "gp-state-v2";
 
 type Lineage = { session: string; n: number };
 
@@ -20,8 +21,10 @@ function read(): Lineage {
   return fresh();
 }
 
+/** A new lineage at the seeded demo. Never reuses a session, so old snapshots can't be mistaken for new ones. */
 function fresh(): Lineage {
-  const v = { session: Math.random().toString(36).slice(2, 10), n: 0 };
+  const rand = crypto?.randomUUID?.().replace(/-/g, "") ?? Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const v = { session: rand.slice(0, 16), n: 0 };
   write(v);
   return v;
 }
@@ -34,28 +37,27 @@ function write(v: Lineage) {
   }
 }
 
-const id = (v: Lineage) => (v.n === 0 ? "base" : `${v.session}.${v.n}`);
+const id = (v: Lineage) => `${v.session}.${v.n}`;
 
 /** Headers for a request, plus a callback to run once its response has fully arrived. */
 export function stateHeaders(method: string, path: string): { headers: Record<string, string>; done: (r: Response) => void } {
   if (!ON || typeof window === "undefined") return { headers: {}, done: () => {} };
+  const writes = !["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase());
+  if (writes && path.startsWith("/demo/reset")) {
+    // The reset re-seeds whichever instance takes it; the new lineage starts from the seed everywhere else.
+    return { headers: {}, done: () => void fresh() };
+  }
   const cur = read();
-  const headers: Record<string, string> = { "x-gp-state": id(cur) };
-  const writes = method.toUpperCase() !== "GET" && method.toUpperCase() !== "HEAD";
-  const reset = writes && path.startsWith("/demo/reset");
   const next = { session: cur.session, n: cur.n + 1 };
-  if (writes && !reset) headers["x-gp-next"] = id(next);
+  const headers: Record<string, string> = { "x-gp-state": id(cur) };
+  if (writes) headers["x-gp-next"] = id(next);
   return {
     headers,
     done: (r: Response) => {
-      if (reset) {
-        write({ session: cur.session, n: 0 });
-        return;
-      }
-      const server = r.headers.get("x-gp-state");
-      if (r.headers.get("x-gp-lost") === "1" && server) {
-        // The instance could not find our snapshot: carry on from what it has.
-        write(parse(server) ?? { session: cur.session, n: 0 });
+      if (r.headers.get("x-gp-lost") === "1") {
+        // Our snapshot is gone (it should never be): start again from the seeded demo, and show it.
+        fresh();
+        window.location.reload();
         return;
       }
       if (writes) {
@@ -64,12 +66,4 @@ export function stateHeaders(method: string, path: string): { headers: Record<st
       }
     },
   };
-}
-
-function parse(v: string): Lineage | null {
-  if (v === "base") return { session: read().session, n: 0 };
-  const i = v.lastIndexOf(".");
-  if (i < 0) return null;
-  const n = Number(v.slice(i + 1));
-  return Number.isFinite(n) ? { session: v.slice(0, i), n } : null;
 }
