@@ -10,7 +10,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from .config import get_settings
 from .copilot.routes import router as copilot_router
 from .core.db import init_db
+from .ops.demo import router as demo_router
 from .ops.routes import router as ops_router
+from .ops.views import router as views_router
 from .safewrite.routes import router as changes_router
 from .tools import registry
 from .trips.routes import router as trips_router
@@ -25,8 +27,8 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="GroupPilot API", version="0.1.0", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[get_settings().web_base_url], allow_methods=["*"],
-                   allow_headers=["*"])
-for r in (trips_router, copilot_router, changes_router, ops_router):
+                   allow_headers=["*"], expose_headers=["x-gp-state", "x-gp-lost"])
+for r in (trips_router, copilot_router, changes_router, ops_router, demo_router, views_router):
     app.include_router(r)
 
 

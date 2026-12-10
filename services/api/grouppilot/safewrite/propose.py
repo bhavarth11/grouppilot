@@ -86,13 +86,13 @@ def build_ops(s: Session, quote: Quote) -> tuple[list[Op], list[Deadline], list[
                             reversible=True, expected_paise=0))
             for i, chunk in enumerate(pnrs, 1):
                 p = {**base, "pnr": i, "of": len(pnrs), "travellers": chunk}
-                pnr = f"{flight}, PNR {i} of {len(pnrs)} ({len(chunk)} seats)"
+                pnr = f"{flight}, PNR {i} of {len(pnrs)} ({len(chunk)} travellers)"
                 if not opt["is_lcc"]:
                     ops.append(dict(op="air.hold", params={**p, "label": f"Hold {pnr}"}, reversible=True,
                                     compensation="air.release_pnr"))
                 ops.append(dict(op="air.ticket", params={**p, "label": f"Ticket {pnr}"}, reversible=False))
             kind = "ticketed once paid (low-cost, can't hold)" if opt["is_lcc"] else "held, then ticketed"
-            after.append(f'{len(g["travellers"])} seats on {opt["flight_number"]} in {len(pnrs)} PNRs, {kind}')
+            after.append(f'{len(g["travellers"])} seats on {opt["flight_number"]} in {len(pnrs)} PNR{"" if len(pnrs) == 1 else "s"}, {kind}')
             if opt.get("last_ticket_date"):
                 deadlines.append(Deadline(what=f'Ticket {opt["flight_number"]} by',
                                           at=datetime.fromisoformat(opt["last_ticket_date"])))
