@@ -19,6 +19,15 @@ def load_diff(s: Session, change_id: str) -> tuple[m.Change, ChangeDiff]:
     return row, ChangeDiff.model_validate(row.diff)
 
 
+def _seats(s: Session, traveller_ids: list[str]) -> int:
+    """Seats a PNR takes: TBO's limit of 9 counts adults and children, not infants."""
+    if not traveller_ids:
+        return 0
+    rows = s.query(m.Traveller).filter(m.Traveller.id.in_(traveller_ids)).all()
+    return sum(1 for t in rows if t.data.get("pax_type") != "infant") + \
+        (len(traveller_ids) - len(rows))
+
+
 def preview(s: Session, change_id: str) -> Preview:
     row, diff = load_diff(s, change_id)
     trip = s.get(m.Trip, diff.trip_id)
@@ -40,7 +49,8 @@ def preview(s: Session, change_id: str) -> Preview:
         Check(name="irreversible_last", ok=not late_reversible,
               detail="Steps that can't be undone run last" if not late_reversible
               else "A reversible step runs after one that can't be undone"),
-        Check(name="pnr_size", ok=all(len(o.params.get("travellers", [])) <= policy.max_pax_per_pnr for o in diff.ops),
-              detail=f"Every PNR has at most {policy.max_pax_per_pnr} travellers"),
+        Check(name="pnr_size", ok=all(_seats(s, o.params.get("travellers", [])) <= policy.max_pax_per_pnr
+                                      for o in diff.ops),
+              detail=f"Every PNR has at most {policy.max_pax_per_pnr} seated travellers (infants ride on a lap)"),
     ]
     return Preview(diff=diff, checks=checks, policy=rules, can_approve=all(c.ok for c in checks + rules))

@@ -29,6 +29,21 @@ def _chunks(xs: list[str], n: int) -> list[list[str]]:
     return [xs[i:i + n] for i in range(0, len(xs), n)]
 
 
+def pnr_groups(s: Session, traveller_ids: list[str], max_seats: int) -> list[list[str]]:
+    """Split travellers into PNRs of at most `max_seats` seated passengers. Infants take no seat (TBO's 9 counts
+    adults and children) and always ride on the same PNR as the adult they are linked to."""
+    rows = {t.id: t.data for t in s.query(m.Traveller).filter(m.Traveller.id.in_(traveller_ids))}
+    infants_of: dict[str, list[str]] = defaultdict(list)
+    seated: list[str] = []
+    for tid in traveller_ids:
+        d = rows.get(tid, {})
+        if d.get("pax_type") == "infant" and d.get("linked_adult_id") in traveller_ids:
+            infants_of[d["linked_adult_id"]].append(tid)
+        else:
+            seated.append(tid)
+    return [[x for tid in chunk for x in [tid, *infants_of.get(tid, [])]] for chunk in _chunks(seated, max_seats)]
+
+
 def build_ops(s: Session, quote: Quote) -> tuple[list[Op], list[Deadline], list[str]]:
     policy = get_policy()
     by_option: dict[str, dict[str, Any]] = defaultdict(lambda: {"travellers": [], "amount": 0, "product": None})
@@ -64,7 +79,7 @@ def build_ops(s: Session, quote: Quote) -> tuple[list[Op], list[Deadline], list[
                 deadlines.append(Deadline(what=f'Free cancellation at {opt["hotel_name"]}',
                                           at=datetime.fromisoformat(opt["cancel_by"])))
         elif g["product"] == "air":
-            pnrs = _chunks(g["travellers"], policy.max_pax_per_pnr)
+            pnrs = pnr_groups(s, g["travellers"], policy.max_pax_per_pnr)
             flight = f'{opt["flight_number"]} {opt["origin"]}-{opt["destination"]}'
             ops.append(dict(op="air.farequote", params={**base, "pax": len(g["travellers"]),
                             "label": f"Re-check the fare on {flight} for {len(g['travellers'])}"},

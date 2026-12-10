@@ -34,6 +34,7 @@ from ..core import models as m
 from ..core.money import inr
 from ..core.policy import get_policy
 from ..tools import registry
+from .propose import pnr_groups
 from .token import diff_sha256
 
 
@@ -171,7 +172,7 @@ def propose_rebook(s: Session, trip_id: str, choose: dict[str, str] | None = Non
         ops.append(dict(op="air.farequote", params={"option_id": new["option_id"], "pax": len(travellers),
                         "label": f"Re-check the fare on {flight} for {len(travellers)}"}, reversible=True))
         payer_of = {t: p for b, _ in group for (p, t) in _paid_by(s, b)}
-        chunks = [travellers[i:i + policy.max_pax_per_pnr] for i in range(0, len(travellers), policy.max_pax_per_pnr)]
+        chunks = pnr_groups(s, travellers, policy.max_pax_per_pnr)
         for i, chunk in enumerate(chunks, 1):
             p = {"option_id": new["option_id"], "pnr": i, "of": len(chunks), "travellers": chunk}
             label = f"{flight}, PNR {i} of {len(chunks)} ({len(chunk)} seats)"
