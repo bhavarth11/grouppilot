@@ -1,14 +1,23 @@
 // Thin client for the GroupPilot API. Types mirror contracts/*.schema.json (the lead owns those).
+import { stateHeaders } from "@/lib/demoState";
+
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
+  const sync = stateHeaders(init?.method ?? "GET", path);
   const r = await fetch(`${API}${path}`, {
     ...init,
-    headers: { "Content-Type": "application/json", ...(init?.headers ?? {}) },
+    headers: { "Content-Type": "application/json", ...sync.headers, ...(init?.headers ?? {}) },
     cache: "no-store",
   });
-  if (!r.ok) throw new Error(`${r.status} ${await r.text()}`);
-  return r.json() as Promise<T>;
+  if (!r.ok) {
+    const body = await r.text();
+    sync.done(r);
+    throw new Error(`${r.status} ${body}`);
+  }
+  const data = (await r.json()) as T;
+  sync.done(r);
+  return data;
 }
 
 export function inr(paise: number): string {
@@ -96,7 +105,7 @@ export type GuestLink = {
 export type GuestView = {
   kind: "payer" | "household";
   name: string;
-  trip: { name: string; destination: string; start_date: string; end_date: string; status: string };
+  trip: { name: string; destination: string; start_date: string; end_date: string; status: string; agency?: string | null };
   payer: string | null;
   travellers: { name: string; origin: string; pax_type: string; notes: string | null }[];
   quote_id: string | null;
@@ -135,4 +144,153 @@ export type Progress = {
   steps: ExecStep[];
   counts: Record<string, number>;
   ledger: { payer_id: string; kind: string; amount_paise: number; description: string }[];
+};
+
+// Read models from /views (shaped for these screens; the API owns every number in them).
+export type Stage = "brief" | "quoted" | "approve" | "booked" | "disrupted";
+
+export type ChangeRow = {
+  change_id: string;
+  status: string;
+  kind: string;
+  summary: string | null;
+  total_charge_paise: number;
+  proposed_by: string;
+  steps: number;
+  at: string;
+};
+
+export type Disruption = { booking_id: string; pnr: string; flight: string; route: string; date: string; travellers: number };
+
+export type TripCard = {
+  trip_id: string;
+  name: string;
+  kind: string;
+  status: string;
+  stage: Stage;
+  next_step: string;
+  version: number;
+  agency: string | null;
+  destination: string;
+  destination_name: string;
+  start_date: string;
+  end_date: string;
+  must_arrive_by: string | null;
+  travellers: number;
+  origins: { code: string; city: string; count: number }[];
+  quote_total_paise: number | null;
+  per_head_paise: number | null;
+  budget_per_head_paise: number | null;
+  open_change: {
+    change_id: string;
+    status: string;
+    kind: string;
+    summary: string | null;
+    total_charge_paise: number;
+    total_refund_paise: number;
+  } | null;
+  booked_paise: number;
+  disruptions: Disruption[];
+  changes: ChangeRow[];
+};
+
+export type Activity = {
+  at: string;
+  actor: string;
+  action: string;
+  label: string;
+  text: string | null;
+  trip_id: string | null;
+  change_id: string | null;
+  ok: boolean;
+};
+
+export type Overview = {
+  kpis: {
+    trips: number;
+    travellers: number;
+    quoted_paise: number;
+    awaiting_count: number;
+    awaiting_paise: number;
+    booked_paise: number;
+    booked_trips: number;
+    disruptions: number;
+    watched_pnrs: number;
+  };
+  trips: TripCard[];
+  approvals: (TripCard["open_change"] & { trip_id: string; trip: string })[];
+  activity: Activity[];
+};
+
+export type FlightOpt = {
+  option_id: string;
+  origin: string;
+  destination: string;
+  airline: string;
+  flight_number: string;
+  departs_at: string;
+  arrives_at: string;
+  is_lcc: boolean;
+  can_hold: boolean;
+  per_pax_paise: number;
+  cancellation: string | null;
+  pax: number;
+  pnrs: number;
+  amount_paise: number;
+};
+
+export type HotelOpt = {
+  option_id: string;
+  hotel_name: string;
+  stars: number;
+  area: string;
+  room_name: string;
+  rooms: number;
+  nights: number;
+  meal: string | null;
+  refundable: boolean;
+  cancel_by: string | null;
+  notes: string | null;
+  per_room_night_paise: number;
+  amount_paise: number;
+  travellers: number;
+  topup_paise: number;
+};
+
+export type TransferOpt = {
+  option_id: string;
+  service_date: string;
+  vehicle: string;
+  vehicles: number;
+  max_pax: number;
+  cancellation: string | null;
+  amount_paise: number;
+};
+
+export type Plan = {
+  trip: TripCard;
+  quote: {
+    id: string;
+    status: string;
+    total_paise: number;
+    per_head_paise: number;
+    markup_pct: number;
+    markup_paise: number;
+    supplier_total_paise: number;
+    by_payer: { payer_id: string; payer_name: string; amount_paise: number }[];
+    warnings: string[];
+    created_at: string;
+  } | null;
+  groups: { origin: string; city: string; count: number; outbound: FlightOpt | null; return: FlightOpt | null; amount_paise: number }[];
+  hotels: HotelOpt[];
+  transfers: TransferOpt[];
+  considered: { air: number; hotel: number; transfer: number };
+};
+
+export type TripDetail = Trip & {
+  kind: string;
+  version: number;
+  traveller_list: { id: string; name: string; origin: string; household: string | null; pax_type: string; pays_own: boolean; status: string }[];
+  notes: string[];
+  pays_own: string[];
 };

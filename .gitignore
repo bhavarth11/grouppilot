@@ -12,3 +12,6 @@ web/out/
 .DS_Store
 web/next-env.d.ts
 *.tsbuildinfo
+.vercel-build/
+.vercel/
+web/AGENTS.md
