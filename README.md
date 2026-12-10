@@ -30,19 +30,38 @@ network. Set the key (see `.env.example`) to run the live Claude copilot over th
 
 ## Demo, as it runs today
 
-1. Open **Zenith Pharma sales offsite, Goa**: 28 people from Mumbai, Bengaluru and Delhi, company pays,
-   two spouses pay their own way.
-2. Click **Plan from brief**. The copilot reads the trip, searches flights out and back from each city
-   (landing before the 2 pm kickoff), a 4-star hotel with a conference hall, and transfers; then builds one
-   quote, split by payer, checked against the ₹32,000 a head budget.
-3. Type **book it**. The change panel shows every step in order, the exact total and the checks.
-4. Approve it. Execution runs the reversible steps first (fare and price re-checks, hotel and transfer
-   bookings) and the low-cost ticketing last, and the page shows each step as it finishes.
-5. To show a failure, arm one before approving, e.g.
-   `curl -X POST localhost:8001/sim/fail-next -H 'Content-Type: application/json' -d '{"endpoint":"Air.Ticket","mode":"error"}'`.
-   Execution stops, cancels what it already booked, and the change ends as rolled back.
+Open the app and click **Start here**. The guided demo walks through the real app in 13 steps, and each step
+can do itself or wait for you to click:
 
-`make demo` resets the mock and reloads both trips between takes.
+1. **The desk.** Every open group trip, its stage and the one thing it needs next.
+2. **The brief.** Zenith Pharma's HR email: 28 people from Mumbai, Bengaluru and Delhi, company pays, two
+   spouses pay their own way, everyone lands by 2 pm.
+3. **Plan.** The copilot searches flights out and back from each city, a 4-star hotel with a hall, and
+   transfers, then builds one quote split by payer and checked against the ₹32,000 a head budget.
+4. **Propose.** "Book it" turns the quote into one change. Nothing books yet.
+5. **Approve.** The review shows every step in order, the exact total and the checks. Approval happens only
+   here, and signs that exact plan.
+6. **Book.** Reversible steps run first (fare and price re-checks, hotel and transfer bookings), low-cost
+   tickets last, and the page shows each step as it finishes.
+7. **Disruption.** IndiGo cancels 6E 2134. The copilot finds it, proposes a rebooking that still lands before
+   kickoff, with refunds, and it is approved and booked the same way.
+
+The **What if…?** menu (and **Show me** on the overview) replays the hard cases live: TBO rejecting a ticket
+halfway through (everything already booked is undone), a booking that times out after TBO took it (no
+double booking), and an airline cancellation. The demo bar at the bottom resets everything between takes;
+`make demo` does the same from the terminal.
+
+## Deploy the demo to Vercel
+
+`scripts/build_vercel.sh /tmp/gp-deploy` assembles one deploy folder: the Next.js app and a single Python
+function that serves the API under `/api` with the mock TBO in-process and SQLite in `/tmp`
+(`deploy/vercel/`). Then `cd /tmp/gp-deploy && vercel deploy --prod --project grouppilot`.
+
+Vercel can answer one visitor from several function instances, each with its own memory.
+`deploy/vercel/statesync.py` keeps a demo together: the browser sends the version of the state it last saw,
+every write saves a small snapshot (about 40 KB) to a private Vercel Blob store, and an instance that is
+behind loads it first. It needs a Blob store connected to the project (`BLOB_READ_WRITE_TOKEN`); without
+one, each instance keeps its own state. Local runs don't use it.
 
 ## What is real and what is mocked
 

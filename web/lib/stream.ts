@@ -1,6 +1,7 @@
 // Server-sent events from POST /trips/{id}/copilot/stream. EventSource only does GET, so this reads the
 // response body and splits it into events itself.
 import { API, type Step } from "@/lib/api";
+import { stateHeaders } from "@/lib/demoState";
 
 export type TurnEvent =
   | { event: "start"; data: { turn_id: string; mode: string } }
@@ -13,13 +14,18 @@ export type TurnEvent =
   | { event: "error"; data: { detail: string } };
 
 export async function streamTurn(tripId: string, text: string, onEvent: (e: TurnEvent) => void): Promise<void> {
+  const sync = stateHeaders("POST", `/trips/${tripId}/copilot/stream`);
   const r = await fetch(`${API}/trips/${tripId}/copilot/stream`, {
     method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+    headers: { "Content-Type": "application/json", Accept: "text/event-stream", ...sync.headers },
     body: JSON.stringify({ text }),
     cache: "no-store",
   });
-  if (!r.ok || !r.body) throw new Error(`${r.status} ${await r.text()}`);
+  if (!r.ok || !r.body) {
+    const body = await r.text();
+    sync.done(r);
+    throw new Error(`${r.status} ${body}`);
+  }
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";
   for (;;) {
@@ -39,6 +45,8 @@ export async function streamTurn(tripId: string, text: string, onEvent: (e: Turn
       if (data) onEvent({ event, data: JSON.parse(data) } as TurnEvent);
     }
   }
+  // The stream ends only once the server has saved the state this turn created.
+  sync.done(r);
 }
 
 // What a tool is doing, in words, while it runs.

@@ -175,7 +175,7 @@ def propose_rebook(s: Session, trip_id: str, choose: dict[str, str] | None = Non
         chunks = pnr_groups(s, travellers, policy.max_pax_per_pnr)
         for i, chunk in enumerate(chunks, 1):
             p = {"option_id": new["option_id"], "pnr": i, "of": len(chunks), "travellers": chunk}
-            label = f"{flight}, PNR {i} of {len(chunks)} ({len(chunk)} seats)"
+            label = f"{flight}, PNR {i} of {len(chunks)} ({len(chunk)} travellers)"
             if not new["is_lcc"]:
                 ops.append(dict(op="air.hold", params={**p, "label": f"Hold {label}"}, reversible=True,
                                 compensation="air.release_pnr"))

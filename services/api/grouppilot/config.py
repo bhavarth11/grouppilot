@@ -28,6 +28,7 @@ class Settings(BaseSettings):
 
     approval_secret: str = "dev-only-change-me"
     policy_path: str = "policy/policy.yaml"
+    seeds_path: str = "seeds"  # relative paths resolve from the repo root
     web_base_url: str = "http://localhost:3000"
 
 

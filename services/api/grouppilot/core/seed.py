@@ -8,11 +8,17 @@ from pathlib import Path
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from ..config import get_settings
 from ..contracts.trip import TripSeed
 from . import models as m
 from .db import init_db, session_scope
 
-SEEDS_DIR = Path(__file__).resolve().parents[4] / "seeds"
+REPO = Path(__file__).resolve().parents[4]
+
+
+def seeds_dir() -> Path:
+    p = Path(get_settings().seeds_path)
+    return p if p.is_absolute() else REPO / p
 TRIP_TABLES = (m.CopilotStep, m.CopilotMessage, m.LineItem, m.Booking, m.ExecutionStep, m.Change, m.Quote,
                m.SearchOption, m.Traveller, m.Household, m.Payer, m.AiCall, m.AuditEntry)
 
@@ -42,11 +48,11 @@ def load_seed(s: Session, seed: TripSeed) -> None:
                           data=t.model_dump(mode="json")))
 
 
-def load_all(seeds_dir: Path = SEEDS_DIR) -> list[str]:
+def load_all(folder: Path | None = None) -> list[str]:
     init_db()
     loaded = []
     with session_scope() as s:
-        for path in sorted(seeds_dir.glob("*.json")):
+        for path in sorted((folder or seeds_dir()).glob("*.json")):
             seed = TripSeed.model_validate(json.loads(path.read_text()))
             load_seed(s, seed)
             loaded.append(seed.trip.id)

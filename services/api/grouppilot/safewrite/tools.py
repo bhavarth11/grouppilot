@@ -38,7 +38,7 @@ def find_disruptions(ctx: ToolContext, args: FindDisruptionsIn) -> ToolResult:
                          "cancelled_option_id": b.data["option_id"]})
     n = sum(len(a["travellers"]) for a in affected)
     return ToolResult({"affected": affected, "count": len(affected)},
-                      f"{len(affected)} PNRs on cancelled flights ({n} travellers)" if affected
+                      f"{len(affected)} PNR{'' if len(affected) == 1 else 's'} on cancelled flights ({n} travellers)" if affected
                       else "No booked flight has been cancelled")
 
 
