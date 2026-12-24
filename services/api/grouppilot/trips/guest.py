@@ -158,7 +158,10 @@ def guest_links(s: Session, trip_id: str) -> list[dict[str, Any]]:
         out.append({"kind": "payer", "name": p.data["name"], "travellers": None, "token": tok,
                     "path": f"/guest/{tok}", "owed_paise": owed.get(p.id, 0), "paid_paise": paid.get(p.id, 0)})
     for h in s.query(m.Household).filter_by(trip_id=trip_id).order_by(m.Household.id):
-        n = s.query(m.Traveller).filter_by(household_id=h.id, status="active").count()
+        statuses = [t.status for t in s.query(m.Traveller).filter_by(household_id=h.id)]
+        if statuses and set(statuses) == {"waitlist"}:
+            continue  # joining late, not approved yet
+        n = statuses.count("active")
         w = h.data.get("payer_id")
         tok = token_for("household", h.id)
         out.append({"kind": "household", "name": h.data["name"], "travellers": n, "token": tok,

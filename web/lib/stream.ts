@@ -61,6 +61,8 @@ export function toolLabel(tool: string, input: Record<string, unknown>): string 
       return `Searching hotels for ${i.rooms} room${i.rooms === 1 ? "" : "s"}`;
     case "search_experiences":
       return `Looking for things to do for ${i.pax} on ${i.date}`;
+    case "propose_join_travellers":
+      return "Finding seats, a room and a transfer for the people joining";
     case "propose_experience":
       return "Pricing it for the whole group and proposing it";
     case "search_transfers":

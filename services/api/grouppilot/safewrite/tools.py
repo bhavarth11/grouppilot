@@ -222,3 +222,23 @@ def propose_experience(ctx: ToolContext, args: AddExperienceIn) -> ToolResult:
     return _proposal(out, adding=out["names"], per_head_inr=round_inr(out["per_head_paise"]),
                      new_total_inr=round_inr(out["new_total_paise"]),
                      new_per_head_inr=round_inr(out["new_per_head_paise"]))
+
+
+class JoinIn(BaseModel):
+    trip_id: str
+    names: list[str] = Field(min_length=1, max_length=20, description="Full names as on their ID, adults only")
+    origin: str = Field(description="IATA code of the city they fly from, e.g. BOM")
+
+
+@tool("propose_join_travellers", "Propose adding people who join a booked trip late: seats on their city's group "
+      "flights at today's fare, a room and a transfer if the group's are full. Nobody else's bookings change. "
+      "Nothing is booked until the agent approves it in GroupPilot.", "propose", JoinIn)
+def propose_join_travellers(ctx: ToolContext, args: JoinIn) -> ToolResult:
+    from . import aftercare
+
+    out = aftercare.propose_join(ctx.session, args.trip_id, args.names, args.origin.upper(), _proposer(ctx))
+    return _proposal(out, joining=out["names"], travellers_after=out["heads"], same_flights=out["same_flights"],
+                     flights=[f"{f['flight']} {f['departs']} to {f['arrives']}" for f in out["flights"]],
+                     room=out["room"], own_transfers=out["own_transfers"], payers=out["payers"],
+                     per_head_inr=round_inr(out["per_head_paise"]), new_total_inr=round_inr(out["new_total_paise"]),
+                     new_per_head_inr=round_inr(out["new_per_head_paise"]))

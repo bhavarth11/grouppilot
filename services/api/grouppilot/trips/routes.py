@@ -36,7 +36,7 @@ def get_trip(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     snap["traveller_list"] = [
         {"id": t.id, "name": t.data["full_name"], "origin": t.origin, "household": hh.get(t.household_id, {}).get("name"),
          "pax_type": t.data.get("pax_type", "adult"), "pays_own": t.data.get("pays_own", False), "status": t.status}
-        for t in s.query(m.Traveller).filter_by(trip_id=trip_id).order_by(m.Traveller.id)]
+        for t in s.query(m.Traveller).filter_by(trip_id=trip_id).order_by(m.Traveller.id) if t.status != "waitlist"]
     return snap
 
 

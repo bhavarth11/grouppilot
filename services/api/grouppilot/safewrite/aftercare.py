@@ -1,11 +1,13 @@
-"""Smaller changes to a booked trip: people drop out, the client cancels everything, adds an experience, or a name
-is wrong.
+"""Smaller changes to a booked trip: people drop out or join late, the client cancels everything, adds an experience,
+or a name is wrong.
 
 Like ``replan`` (moving the whole trip), each one asks TBO what it costs today and ends as one proposed change that
 an agent approves. TBO has no amend call, so:
 
 - **Drop-outs**: a partial cancellation per ticket (SendChangeRequest, RequestType 2). If fewer rooms are needed and
   the hotel is still free to cancel, the smaller booking is made first and the old one cancelled after.
+- **Joining late**: new tickets on the group's own flights at today's fare, a room (or one already paid for and empty),
+  and a transfer if the group's vehicle is full. Only these are booked; nobody else's bookings or bill change.
 - **Full cancellation**: every ticket, room and transfer is cancelled by the rules it was sold with.
 - **Name correction**: a reissue request on the traveller's ticket (RequestType 3). The airline decides it and any fee.
 
@@ -39,6 +41,7 @@ from .replan import (
     _now,
     _paise,
     _rupees,
+    _search,
     booked_quote,
     cancel_ops,
     cancellation_costs,
@@ -324,6 +327,147 @@ def propose_experience(s: Session, trip_id: str, option_ids: list[str], proposed
     return {"change": diff, "names": names, "total_paise": extra.total_paise, "per_head_paise": extra.per_head_paise,
             "new_total_paise": quote.total_paise, "new_per_head_paise": quote.per_head_paise,
             "net_paise": _rupees(diff.total_charge_paise)}
+
+
+# --- people join late -----------------------------------------------------------------------------------
+
+def propose_join(s: Session, trip_id: str, names: list[str], origin: str, proposed_by: str = "copilot"
+                 ) -> dict[str, Any]:
+    from ..copilot.scripted import RETURN_AFTER, _pick_flight
+
+    trip = _trip(s, trip_id)
+    row = booked_quote(s, trip_id)
+    if row is None:
+        raise ValueError("This trip has no booked quote to add people to")
+    old = Quote.model_validate({**row.data, "status": "draft"})
+    names = list(dict.fromkeys(" ".join(n.split()) for n in names if n.strip()))
+    everyone = s.query(m.Traveller).filter_by(trip_id=trip_id).order_by(m.Traveller.id).all()
+    active = {t.id: t for t in everyone if t.status == "active"}
+    already = [t.data["full_name"] for t in active.values() if t.data["full_name"].lower() in {n.lower() for n in names}]
+    if already:
+        raise ValueError(f"Already travelling: {_and(already)}")
+    if not names:
+        raise ValueError("Give the full name of each person joining")
+    n = len(names)
+    start, end = date.fromisoformat(trip.data["start_date"][:10]), date.fromisoformat(trip.data["end_date"][:10])
+    dest, city = trip.data["destination"], trip.data["destination_city_code"]
+    arrive_by = str(trip.data.get("must_arrive_by") or "")[11:16] or None
+    options = {o.option_id: o.data for o in s.query(m.SearchOption).filter(
+        m.SearchOption.trip_id == trip_id, m.SearchOption.option_id.in_({ln.option_id for ln in old.lines}))}
+    riders: dict[str, set[str]] = defaultdict(set)
+    for ln in old.lines:
+        riders[ln.option_id] |= {t for t in ln.travellers if t in active and active[t].data.get("pax_type") != "infant"}
+    group = {t.id for t in active.values() if t.origin == origin}
+    ctx = registry.ToolContext(session=s, actor="copilot", trip_id=trip_id)
+
+    # 1. Seats on the flights the group from that city is already on, at today's fare.
+    def fly(a: str, b: str, day: date, **more: Any) -> tuple[dict[str, Any], bool]:
+        found = _search(ctx, "search_flights", trip_id=trip_id, origin=a, destination=b, date=day.isoformat(), pax=n,
+                        **more)
+        if not found:
+            raise ValueError(f"No {n} seats left from {a} to {b} on {day:%d %b}")
+        theirs = {options[ln.option_id]["flight_number"] for ln in old.lines if ln.product == "air"
+                  and set(ln.travellers) & group and options[ln.option_id]["origin"] == a}
+        same = [o for o in found if o["flight"] in theirs]
+        late_enough = [o for o in found if a != dest or o["departs"] >= RETURN_AFTER] or found
+        return (same[0], True) if same else (_pick_flight(late_enough), False)
+
+    out, same_out = fly(origin, dest, start, arrive_by=arrive_by)
+    back, same_back = fly(dest, origin, end)
+    chosen = [out["option_id"], back["option_id"]]
+
+    # 2. A room: first any the group has paid for and nobody sleeps in, then more at the same hotel.
+    hotels = {ln.option_id for ln in old.lines if ln.product == "hotel"}
+    empty = sum(max(0, int(options[h]["rooms"]) - math.ceil(len(riders[h]) / 2)) for h in hotels)
+    need = max(0, math.ceil(n / 2) - empty)
+    room = f"{_count(math.ceil(n / 2), 'room')} already paid for and empty"
+    if need:
+        main = max(hotels, key=lambda h: len(riders[h])) if hotels else None
+        found = _search(ctx, "search_hotels", trip_id=trip_id, city_code=city, check_in=start.isoformat(),
+                        check_out=end.isoformat(), rooms=need)
+        here = [h for h in found if main and h["hotel"] == options[main]["hotel_name"]]
+        if not here:
+            raise ValueError(f"{options[main]['hotel_name'] if main else 'The hotel'} has no {need} more rooms to sell")
+        h = min(here, key=lambda o: (o["room"] != options[main]["room_name"], not o["refundable"], o["total_inr"]))
+        chosen.append(h["option_id"])
+        room = f"{_count(need, 'more room')} at {h['hotel']} ({h['room']})"
+
+    # 3. A seat in the group's vehicle if there is one, otherwise a vehicle of their own.
+    vans = 0
+    for day, same in ((start, same_out), (end, same_back)):
+        theirs = [k for k, o in options.items() if o.get("vehicle") and str(o.get("service_date"))[:10] == day.isoformat()
+                  and riders[k] & group]
+        if same and theirs and all(int(options[k]["vehicles"]) * int(options[k]["max_pax"]) >= len(riders[k]) + n
+                                   for k in theirs):
+            continue
+        t = _search(ctx, "search_transfers", trip_id=trip_id, city_code=city, date=day.isoformat(), pax=n)
+        if t:
+            chosen.append(min(t, key=lambda o: o["total_inr"])["option_id"])
+            vans += 1
+
+    # 4. Whatever the group has booked to do, if there is still room.
+    booked = {b.data["code"] for b in live_bookings(s, trip_id) if b.product == "experience"}
+    if booked:
+        chosen += [e["option_id"] for e in _search(ctx, "search_experiences", trip_id=trip_id, city_code=city,
+                                                   date=start.isoformat(), pax=n) if e["code"] in booked]
+
+    # Their records wait outside the trip ("waitlist") until the change is approved and booked.
+    waiting = {t.data["full_name"].lower(): t for t in everyone if t.status == "waitlist"}
+    people = []
+    for name in names:
+        t = waiting.get(name.lower())
+        if t is None:
+            key = uuid.uuid4().hex[:8]
+            s.add(m.Payer(id=f"pay_{key}", trip_id=trip_id, data={"id": f"pay_{key}", "name": name, "kind": "person"}))
+            s.add(m.Household(id=f"hh_{key}", trip_id=trip_id, data={"id": f"hh_{key}", "name": name.split()[-1],
+                                                                    "payer_id": f"pay_{key}", "billed_to": None}))
+            s.flush()
+            t = m.Traveller(id=f"trv_{key}", trip_id=trip_id, household_id=f"hh_{key}", origin=origin, status="waitlist",
+                            data={"id": f"trv_{key}", "full_name": name, "household_id": f"hh_{key}",
+                                  "pax_type": "adult", "origin": origin, "linked_adult_id": None, "notes": None,
+                                  "pays_own": False, "status": "waitlist"})
+            s.add(t)
+        t.origin, t.data = origin, {**t.data, "origin": origin}
+        people.append(t)
+    s.flush()
+    ids = [t.id for t in people]
+    for t in people:
+        t.status = "active"
+    try:
+        extra, _view = build(s, BuildQuoteIn(trip_id=trip_id, markup_pct=old.markup_pct, items=[
+            {"option_id": o, "travellers": ",".join(ids)} for o in chosen]))
+    finally:
+        for t in people:
+            t.status = "waitlist"
+    quote = with_lines(old, extra).model_copy(update={"id": f"q_{uuid.uuid4().hex[:10]}"})
+    s.add(m.Quote(id=quote.id, trip_id=trip_id, status="superseded", total_paise=quote.total_paise,
+                  data={**quote.model_dump(mode="json"), "status": "superseded"}))  # accepted when the change runs
+    s.flush()
+
+    book, deadlines, after = build_ops(s, extra)
+    ops = [o.model_dump(exclude={"seq"}) for o in book if o.op not in ("ledger.post", "notify")]
+    for o in ops:
+        o["params"]["quote_id"] = quote.id
+    who = _and(names)
+    ops += [dict(op="trip.update", params={"join": ids, "quote_id": quote.id, "label": f"Add {who} to the trip"},
+                 reversible=True),
+            dict(op="ledger.post", params={"quote_id": quote.id, "label": "Post their share to the ledger"},
+                 reversible=True),
+            dict(op="notify", params={"quote_id": quote.id, "label": f"Send {who} the trip page link"},
+                 reversible=True)]
+    money = [MoneyLine(payer_id=ln.payer_id, kind="charge", amount_paise=ln.amount_paise,
+                       description=f"{ln.description} ({_count(len(ln.travellers), 'traveller')})") for ln in extra.lines]
+    diff = _save(s, trip, "add_traveller", f"Add {who}", [f"{len(active)} travellers"],
+                 [f"{len(active) + n} travellers", *after], ops, money, deadlines, proposed_by)
+    return {"change": diff, "names": who, "heads": len(active) + n, "same_flights": same_out and same_back,
+            "flights": [out, back], "room": room, "own_transfers": vans, "total_paise": extra.total_paise,
+            "per_head_paise": extra.total_paise // n, "new_total_paise": quote.total_paise,
+            "new_per_head_paise": quote.per_head_paise,
+            "payers": [b.payer_name for b in extra.by_payer], "net_paise": _rupees(diff.total_charge_paise)}
+
+
+def _count(n: int, what: str) -> str:
+    return f"{n} {what}{'' if n == 1 else 's'}"
 
 
 # --- a name is wrong ------------------------------------------------------------------------------------

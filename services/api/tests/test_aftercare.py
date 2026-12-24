@@ -190,3 +190,66 @@ def test_a_full_experience_books_nothing(api):
     assert out["status"] != "done", out
     after = api.get(f"/views/trips/{ZENITH}/plan").json()
     assert after["quote"]["id"] == before["id"] and not after["experiences"]
+
+
+JOINERS = "Isha Kapoor and Dev Malhotra are joining late from Mumbai. What will it cost?"
+
+
+def test_two_people_join_late_and_nobody_elses_bill_changes(api):
+    _book(api)
+    before = api.get(f"/views/trips/{ZENITH}/plan").json()
+    links = len(api.get(f"/trips/{ZENITH}/guest-links").json())
+    r = _say(api, JOINERS)
+    assert r["steps"][-1]["tool"] == "propose_join_travellers" and r["steps"][-1]["ok"], r["reply"]
+    d = _diff(api, r)
+    # Until it is approved, the trip is exactly as it was.
+    trip = api.get(f"/trips/{ZENITH}").json()
+    assert trip["travellers"] == 28 and "Isha Kapoor" not in [t["name"] for t in trip["traveller_list"]]
+    assert len(api.get(f"/trips/{ZENITH}/guest-links").json()) == links
+    ops = [o["op"] for o in d["ops"]]
+    assert ops.count("air.ticket") == 2 and ops.index("hotel.book") < ops.index("air.ticket")
+    out = _run(api, d["change_id"])
+    assert out["status"] == "done" and not out["needs_attention"], out
+    after = api.get(f"/views/trips/{ZENITH}/plan").json()
+    assert after["trip"]["travellers"] == 30
+    assert after["quote"]["total_paise"] - before["quote"]["total_paise"] == d["total_charge_paise"]
+    was = {p["payer_id"]: p["amount_paise"] for p in before["quote"]["by_payer"]}
+    now = {p["payer_id"]: p["amount_paise"] for p in after["quote"]["by_payer"]}
+    assert {p for p in now if now[p] != was.get(p)} == {"zg_pay_company"}
+    mumbai = next(g for g in after["groups"] if g["origin"] == "BOM")
+    assert mumbai["count"] == 14 and mumbai["outbound"]["pax"] == 14 and mumbai["return"]["pax"] == 14
+    assert [h["rooms"] for h in after["hotels"]] == [15]  # one card for the group and the joiners
+    live = [b for b in _tbo()["hotel"] if b["BookingStatus"] == "Confirmed"]
+    assert sorted(b["NoOfRooms"] for b in live) == [1, 14]
+    # The bigger group can still move, and then cancel, with nothing left behind.
+    assert _say(api, ASK)["steps"][-1]["ok"]
+    out = _run(api, _change(_say(api, "Go with option 1")))
+    assert out["status"] == "done" and not out["needs_attention"], out
+    assert api.get(f"/views/trips/{ZENITH}/plan").json()["trip"]["travellers"] == 30
+    out = _run(api, _change(_say(api, "Zenith wants to cancel the whole offsite. What do we get back?")))
+    assert out["status"] == "done" and not out["needs_attention"], out
+    assert not [b for b in _tbo()["hotel"] + _tbo()["transfer"] if b["BookingStatus"] == "Confirmed"]
+
+
+def test_joiners_take_a_room_left_empty_by_drop_outs(api):
+    _book(api)
+    _drop(api, "Pooja Shetty and Nikhil Patil", 2, 14)
+    r = _say(api, JOINERS)
+    assert r["steps"][-1]["ok"] and "already paid for" in r["reply"], r["reply"]
+    d = _diff(api, r)
+    assert "hotel.book" not in [o["op"] for o in d["ops"]]
+    out = _run(api, d["change_id"])
+    assert out["status"] == "done" and not out["needs_attention"], out
+    assert api.get(f"/views/trips/{ZENITH}/plan").json()["trip"]["travellers"] == 28
+
+
+def test_a_refused_ticket_leaves_the_trip_without_the_joiners(api):
+    _book(api)
+    d = _diff(api, _say(api, JOINERS))
+    before = api.get(f"/views/trips/{ZENITH}/plan").json()
+    api.post("/demo/fail-next", json={"endpoint": "Air.Ticket", "mode": "sold_out", "times": 1})
+    out = _run(api, d["change_id"])
+    assert out["status"] == "rolled_back", out
+    after = api.get(f"/views/trips/{ZENITH}/plan").json()
+    assert after["trip"]["travellers"] == 28 and after["quote"]["id"] == before["quote"]["id"]
+    assert [b["NoOfRooms"] for b in _tbo()["hotel"] if b["BookingStatus"] == "Confirmed"] == [14]

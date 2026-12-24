@@ -71,6 +71,9 @@ TBO what it costs today and ends as one change to approve:
 - **People drop out.** "Pooja Shetty and Nikhil Patil have dropped out." Only their tickets are cancelled (a partial
   change request per PNR). A smaller room booking is made before the old one is cancelled, or the rooms are kept if
   the hotel can't sell the smaller booking or cancelling is no longer free. Nobody else's bill goes up.
+- **People join late.** "Isha Kapoor and Dev Malhotra are joining late from Mumbai." They get seats on their city's
+  group flights at today's fare, a room (or one already paid for and empty) and a transfer if the group's vehicle is
+  full. Nobody else's bookings or bill change.
 - **The client cancels everything.** Every booking is cancelled by the rules it was sold with, and each payer's refund
   is worked out before anyone approves.
 - **They want something to do.** "Any experiences for the whole group on the first evening?" lists what has room for

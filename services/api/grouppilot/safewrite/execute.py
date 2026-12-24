@@ -603,6 +603,8 @@ def _trip_update(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
         t = ctx.s.get(m.Traveller, tid)
         if t:
             t.data = {**t.data, "full_name": name}
+    for t in ctx.travellers(p.get("join") or []):
+        t.status, t.data = "active", {**t.data, "status": "active"}
     if drop := set(p.get("drop") or []):
         for t in ctx.travellers(sorted(drop)):
             t.status, t.data = "dropped", {**t.data, "status": "dropped"}
@@ -622,7 +624,7 @@ def _trip_update(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
         ctx.trip.data = {**ctx.trip.data, "status": "cancelled"}
         for q in ctx.s.query(m.Quote).filter_by(trip_id=ctx.trip.id, status="option"):
             q.status, q.data = "superseded", {**q.data, "status": "superseded"}
-    return {k: v for k, v in p.items() if k in ("drop", "rename", "cancel")}
+    return {k: v for k, v in p.items() if k in ("join", "drop", "rename", "cancel")}
 
 
 def _group_desk(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:

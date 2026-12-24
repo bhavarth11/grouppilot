@@ -12,6 +12,10 @@ const COPY: Record<string, { ready: string; review: string; running: string; don
     ready: "Drop-outs", review: "Review the drop-outs", running: "Updating the bookings on TBO", done: "Travellers taken off", approve: "Approve the change",
     order: "Any new rooms are booked first. Only the tickets and rooms of the people leaving are cancelled.",
   },
+  add_traveller: {
+    ready: "Late joiners", review: "Review the late joiners", running: "Booking them in on TBO", done: "Travellers added", approve: "Book them in",
+    order: "Only the new people's seats, room and transfer are booked. If a booking fails, GroupPilot undoes what it can and lists the rest for you.",
+  },
   cancel_trip: {
     ready: "Cancellation", review: "Review the cancellation", running: "Cancelling on TBO", done: "Trip cancelled", approve: "Cancel the trip",
     order: "Each booking is cancelled by the rules it was sold with. If TBO refuses one, the rest still go ahead and it is listed for you.",
