@@ -1,6 +1,6 @@
 // Server-sent events from POST /trips/{id}/copilot/stream. EventSource only does GET, so this reads the
 // response body and splits it into events itself.
-import { API, type Step } from "@/lib/api";
+import { API, errorText, type Step } from "@/lib/api";
 import { stateHeaders } from "@/lib/demoState";
 
 export type TurnEvent =
@@ -24,7 +24,7 @@ export async function streamTurn(tripId: string, text: string, onEvent: (e: Turn
   if (!r.ok || !r.body) {
     const body = await r.text();
     sync.done(r);
-    throw new Error(`${r.status} ${body}`);
+    throw new Error(errorText(r.status, body));
   }
   const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
   let buf = "";

@@ -197,6 +197,74 @@
     "name": "propose_booking"
   },
   {
+    "description": "Propose cancelling a whole booked trip: asks TBO what each ticket, room and transfer costs to cancel today, and shows what each payer gets back. Nothing is cancelled until the agent approves it in GroupPilot.",
+    "input_schema": {
+      "properties": {
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id"
+      ],
+      "type": "object"
+    },
+    "name": "propose_calling_off_trip"
+  },
+  {
+    "description": "Propose taking travellers off a booked trip: cancels only their tickets with the airline, books fewer rooms if the hotel is still free to cancel, and works out each payer's refund. Nothing changes until the agent approves it in GroupPilot.",
+    "input_schema": {
+      "properties": {
+        "traveller_ids": {
+          "description": "Ids of the travellers who are no longer coming",
+          "items": {
+            "type": "string"
+          },
+          "title": "Traveller Ids",
+          "type": "array"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "traveller_ids"
+      ],
+      "type": "object"
+    },
+    "name": "propose_drop_travellers"
+  },
+  {
+    "description": "Propose correcting a traveller's name on a booked trip: asks the airline to reissue each of their tickets (the airline decides, and sets any fee) and corrects our record. Nothing is sent until the agent approves it in GroupPilot.",
+    "input_schema": {
+      "properties": {
+        "new_name": {
+          "description": "Full name exactly as on the traveller's ID",
+          "title": "New Name",
+          "type": "string"
+        },
+        "traveller_id": {
+          "title": "Traveller Id",
+          "type": "string"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "traveller_id",
+        "new_name"
+      ],
+      "type": "object"
+    },
+    "name": "propose_name_correction"
+  },
+  {
     "description": "After an airline cancels a flight: propose one change that refunds the cancelled tickets (no charge), rebooks the same travellers on the best flight the same day (or the next), keeps the hotel and transfers, and shows each payer's refund and new fare. Nothing is booked until the agent approves it in GroupPilot. Pass `choose` to use another listed flight.",
     "input_schema": {
       "properties": {

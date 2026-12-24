@@ -75,6 +75,7 @@ const STAGE: Record<Stage, { label: string; tone: Tone }> = {
   approve: { label: "Needs approval", tone: "amber" },
   booked: { label: "Booked", tone: "green" },
   disrupted: { label: "Disrupted", tone: "red" },
+  cancelled: { label: "Cancelled", tone: "neutral" },
 };
 
 export function StagePill({ stage }: { stage: Stage }) {

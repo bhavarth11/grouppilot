@@ -9,7 +9,7 @@ const FLOW = [
   { icon: Sparkles, title: "Plan", body: "The copilot searches TBO Air, Hotel and Transfer for every city and prices one quote." },
   { icon: FileSignature, title: "Approve", body: "One change with every step, check and payer split. The agent approves it in GroupPilot." },
   { icon: ShieldCheck, title: "Book", body: "Reversible steps first, tickets last. Any failure undoes what was done. Nothing books twice." },
-  { icon: Radar, title: "Watch", body: "Cancelled flights are spotted on TBO and the copilot proposes the rebooking." },
+  { icon: Radar, title: "Change", body: "New dates, another hotel or a cancelled flight: options with TBO's cancellation costs, and one approval." },
 ];
 
 export default function HowItWorks() {
@@ -26,7 +26,8 @@ export default function HowItWorks() {
         <div className="text-[12px] font-semibold uppercase tracking-wider text-brand">The problem</div>
         <p className="mt-2 max-w-3xl text-[17px] font-medium leading-relaxed tracking-tight text-ink">
           A 28-person group trip takes a TBO agent hours of searches, spreadsheets and calls, then dozens of separate bookings where one failure
-          halfway leaves the agency holding half a trip. Groups split payments, cities and rules; one cancelled flight restarts the work.
+          halfway leaves the agency holding half a trip. Then the plans change: new dates, another hotel, a cancelled flight. Each change
+          restarts the work, across every city, payer and cancellation rule.
         </p>
       </Card>
 

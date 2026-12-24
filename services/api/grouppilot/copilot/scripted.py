@@ -22,6 +22,13 @@ FLIGHT_NO = re.compile(r"\b([A-Z0-9]{2}) ?(\d{3,4})\b")
 MOVE_TRIP = re.compile(r"\b(?:push|postpone|reschedul\w*|shift|move)\b[^.?!]*\b(?:offsite|trip|dates?|week|event)\b"
                        r"|\bplans? (?:have |has )?changed\b", re.I)
 PICK_OPTION = re.compile(r"\b(?:go with|pick|choose|take)\s+(?:option\s*)?(\d)\b|\boption\s*(\d)\b", re.I)
+CANCEL_TRIP = re.compile(r"\bcancel(?:s|led|ling)?\b[^.?!]*\b(?:offsite|trip|event|wedding|everything|whole)\b"
+                         r"|\b(?:offsite|trip|event|wedding) (?:is|has been|got) (?:off|cancell?ed|called off)\b", re.I)
+DROP_OUT = re.compile(r"\b(?:dropp?(?:ed|ing)? out|drop out|not coming|can'?t (?:come|join|make it|travel)"
+                      r"|won'?t (?:come|join|make it|be (?:coming|joining))|pulled out|remove|take off)\b", re.I)
+NEW_NAME = re.compile(r"\b(?:should (?:be|say)|is (?:actually|really)|says|to|spelt|spelled)\s+"
+                      r"((?:[A-Z]\.|[A-Z][\w'-]+)(?:\s+(?:[A-Z]\.|[A-Z][\w'-]+))+)")
+NAME_WORDS = re.compile(r"\b(?:name|spelt|spelled|spelling|typo|passport|aadhaar|ID)\b", re.I)
 SINGLE_ROOM = re.compile(r"\bsingle[- ]room\b.*?\bfor ([a-z]+)", re.I)
 CITIES = {"delhi": "DEL", "new delhi": "DEL", "mumbai": "BOM", "bombay": "BOM", "bengaluru": "BLR",
           "bangalore": "BLR", "goa": "GOI", "udaipur": "UDR", "jaipur": "JAI"}
@@ -382,9 +389,79 @@ def pick_move(ctx: registry.ToolContext, on_step: Any, n: int) -> str:
         "", "Open the change panel and approve when you're happy. Nothing changes until you approve."])
 
 
+def _named(ctx: registry.ToolContext, text: str) -> list[m.Traveller]:
+    """Travellers whose full name is in the message, in the order they were mentioned."""
+    low = text.lower()
+    hits = [(low.find(t.data["full_name"].lower()), t) for t in ctx.session.query(m.Traveller).filter_by(
+        trip_id=ctx.trip_id, status="active") if t.data["full_name"].lower() in low]
+    return [t for _, t in sorted(hits, key=lambda x: x[0])]
+
+
+def cancel_trip(ctx: registry.ToolContext, on_step: Any) -> str:
+    r = _call(ctx, on_step, "propose_calling_off_trip", trip_id=ctx.trip_id).data
+    by = r["charges_by_product_inr"]
+    word = {"air": "flights", "hotel": "hotel", "transfer": "transfers"}
+    costs = [f"{word[k]} {inr(v * 100)}" for k, v in by.items() if v]
+    free = [word[k] for k, v in by.items() if not v]
+    line = f"Cancelling today costs {inr(r['cancellation_inr'] * 100)}"
+    line += f" ({', '.join(costs)})" if costs else ""
+    line += f". The {' and '.join(free)} can still be cancelled free." if free else "."
+    return "\n".join([
+        f"If the trip is cancelled today, {inr(-r['net_inr'] * 100)} comes back out of {inr(r['paid_inr'] * 100)} paid.",
+        "", line, "",
+        "Each payer gets back what they paid, and the cancellation charges go to the sponsor. Airline refunds arrive "
+        "once the airline works each request, so those tickets show as pending until then.", "",
+        "It's ready for your approval. Nothing is cancelled until you approve."])
+
+
+def drop_out(ctx: registry.ToolContext, on_step: Any, people: list[m.Traveller]) -> str:
+    r = _call(ctx, on_step, "propose_drop_travellers", trip_id=ctx.trip_id, traveller_ids=[t.id for t in people]).data
+    net = r["net_inr"]
+    lines = [f"I've lined up taking {r['leaving']} off the trip. {r['travellers_after']} people still travel, and "
+             "nobody else's flights change.", "",
+             f"Flights: {r['tickets_cancelled']} tickets cancelled for {inr(r['cancellation_inr'] * 100)} under the "
+             "airline's fare rules. Seats already ticketed for everyone else stay as they are."]
+    if r.get("rooms"):
+        lines.append(f"Hotel: {r['rooms']['before']} becomes {r['rooms']['after']}. The new booking is made before "
+                     "the old one is cancelled." if "kept" not in r["rooms"]["after"] else f"Hotel: {r['rooms']['after']}. I won't give up rooms before the smaller booking is safe.")
+    lines += ["Transfers: same vehicles, so no change.", "",
+              f"{inr(-net * 100)} comes back overall, after the charges." if net < 0
+              else f"Net to pay: {inr(net * 100)}, because the charges are more than the refunds.", "",
+              "It's ready for your approval. Nothing changes until you approve."]
+    return "\n".join(lines)
+
+
+def fix_name(ctx: registry.ToolContext, on_step: Any, who: m.Traveller, new_name: str) -> str:
+    r = _call(ctx, on_step, "propose_name_correction", trip_id=ctx.trip_id, traveller_id=who.id, new_name=new_name).data
+    return "\n".join([
+        f"I've lined up correcting {r['old_name']} to {r['new_name']} on {r['tickets']} tickets.", "",
+        "A ticketed name can't be edited through TBO, so each ticket goes to the airline as a reissue request. The "
+        "airline decides it and sets any fee, and the request shows as open until it answers.", "",
+        "The ticket stays valid in the old name until then. It's ready for your approval."])
+
+
+def after_booking(ctx: registry.ToolContext, on_step: Any, text: str) -> str | None:
+    """Everyday changes to a booked trip: a wrong name, people dropping out, the whole trip off."""
+    if not _booked(ctx):
+        return None
+    people = _named(ctx, text)
+    if people and NAME_WORDS.search(text) and (nn := NEW_NAME.search(text[text.lower().find(
+            people[0].data["full_name"].lower()) + len(people[0].data["full_name"]):])):
+        return fix_name(ctx, on_step, people[0], nn.group(1))
+    if people and DROP_OUT.search(text):
+        return drop_out(ctx, on_step, people)
+    if CANCEL_TRIP.search(text) and not FLIGHT_NO.search(text.upper()):
+        return cancel_trip(ctx, on_step)
+    if DROP_OUT.search(text) and not MOVE_TRIP.search(text):
+        return "Who's dropping out? Tell me their full names, as on the traveller list."
+    return None
+
+
 def run(s: Session, trip_id: str, user_text: str, on_step: Any) -> str:
     ctx = registry.ToolContext(session=s, actor="copilot", trip_id=trip_id)
     try:
+        if reply := after_booking(ctx, on_step, user_text):
+            return reply
         if DISRUPTED.search(user_text) or (FLIGHT_NO.search(user_text.upper()) and _open_rebooking(ctx)):
             return disruption(ctx, on_step, user_text)
         if (pk := PICK_OPTION.search(user_text)) and _move_options(ctx):

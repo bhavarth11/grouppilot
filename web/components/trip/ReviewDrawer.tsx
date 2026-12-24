@@ -3,6 +3,7 @@
 import { ArrowRight, Check, CircleCheck, CircleX, FileSignature, Loader2, Lock, RotateCcw, ShieldCheck, Undo2, X } from "lucide-react";
 import { useEffect } from "react";
 import type { Preview, Progress } from "@/lib/api";
+import { changeCopy, net, netText } from "@/lib/change";
 import { day, inr, tidy } from "@/lib/format";
 import { Badge, Button, Callout, cx, Meter, RuleChip } from "@/components/ui";
 
@@ -36,8 +37,8 @@ export function ReviewDrawer({
   const d = preview.diff;
   const rebook = d.summary.toLowerCase().includes("rebook");
   // A change to a booked trip refunds as well as charges, so what matters is the net.
-  const move = d.kind === "move_trip";
-  const net = rupees(d.total_charge_paise) - rupees(d.total_refund_paise);
+  const copy = changeCopy(d.kind);
+  const due = net(d);
   const firstFinal = d.ops.findIndex((o) => !o.reversible);
   const checks = [...preview.checks.map((c) => ({ ...c, kind: "check" })), ...preview.policy.map((c) => ({ ...c, kind: "policy" }))];
 
@@ -48,7 +49,7 @@ export function ReviewDrawer({
         <header className="flex items-start gap-3 border-b border-line px-6 py-4">
           <span className="mt-0.5 grid h-9 w-9 place-items-center rounded-lg bg-amber-50 text-amber-600"><FileSignature className="h-4.5 w-4.5" /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[16px] font-semibold tracking-tight">{progress ? (move ? "Changing the trip on TBO" : "Booking on TBO") : move ? "Review the change of plans" : rebook ? "Review the rebooking" : "Review the booking"}</div>
+            <div className="text-[16px] font-semibold tracking-tight">{progress ? (copy?.running ?? "Booking on TBO") : copy ? copy.review : rebook ? "Review the rebooking" : "Review the booking"}</div>
             <div className="mt-0.5 text-[12.5px] text-muted">
               {tidy(d.summary)} · <span className="font-mono text-[11.5px]">{d.change_id}</span>
             </div>
@@ -65,10 +66,10 @@ export function ReviewDrawer({
           ) : (
             <>
               <div className="grid grid-cols-3 gap-3">
-                {move ? (
+                {copy ? (
                   <>
-                    <Figure label="Net to pay" value={inr(net)} strong />
-                    <Figure label="New trip and charges" value={inr(d.total_charge_paise)} />
+                    <Figure label={due < 0 ? "Comes back" : "Net to pay"} value={inr(Math.abs(due))} strong />
+                    <Figure label={d.kind === "move_trip" ? "New trip and charges" : "Charges"} value={inr(d.total_charge_paise)} />
                     <Figure label="Refunds to payers" value={inr(d.total_refund_paise)} />
                   </>
                 ) : (
@@ -99,12 +100,12 @@ export function ReviewDrawer({
                 </Section>
               )}
 
-              <Section title="Order of operations" sub={move ? "The new trip is booked first. The old bookings are cancelled only once all of it is in place." : "Reversible steps run first. If any step fails, everything before it is undone."}>
+              <Section title="Order of operations" sub={copy ? copy.order : "Reversible steps run first. If any step fails, everything before it is undone."}>
                 <ol className="space-y-1">
                   {d.ops.map((o, i) => (
                     <li key={o.seq}>
-                      {i === 0 && o.reversible && <Divider icon={<Undo2 className="h-3 w-3" />} text="Can be undone: holds and price checks" />}
-                      {i === firstFinal && <Divider icon={<Lock className="h-3 w-3" />} text="Can't be undone: runs last, only if everything above worked" tone="amber" />}
+                      {i === 0 && o.reversible && firstFinal !== 0 && <Divider icon={<Undo2 className="h-3 w-3" />} text="Can be undone: holds and price checks" />}
+                      {i === firstFinal && <Divider icon={<Lock className="h-3 w-3" />} text={firstFinal === 0 ? "Can't be undone once it runs" : "Can't be undone: runs last, only if everything above worked"} tone="amber" />}
                       <div className="flex items-start gap-3 rounded-lg px-2 py-1.5 text-[12.5px] hover:bg-slate-50">
                         <span className="tnum mt-px w-5 shrink-0 text-right text-faint">{o.seq}</span>
                         <span className="flex-1 text-ink-2">{o.params.label ?? o.op}</span>
@@ -141,7 +142,7 @@ export function ReviewDrawer({
               <div className="mt-6 rounded-xl bg-slate-900 p-4 text-[12.5px] leading-relaxed text-slate-300">
                 <div className="flex items-center gap-2 font-semibold text-white"><ShieldCheck className="h-4 w-4 text-emerald-400" /> What your approval signs</div>
                 <div className="mt-1.5">
-                  Exactly these <b className="text-white">{d.ops.length} steps</b>, a total of <b className="text-white">{inr(d.total_charge_paise)}</b>{move && <> less <b className="text-white">{inr(d.total_refund_paise)}</b> in refunds</>}, on trip version{" "}
+                  Exactly these <b className="text-white">{d.ops.length} steps</b>, a total of <b className="text-white">{inr(d.total_charge_paise)}</b>{copy && d.total_refund_paise > 0 && <> less <b className="text-white">{inr(d.total_refund_paise)}</b> in refunds</>}, on trip version{" "}
                   <b className="text-white">{version}</b>. The signed token expires in 15 minutes. If a price moves at TBO or anyone edits the trip, it stops working and the change comes back for approval.
                 </div>
               </div>
@@ -156,7 +157,7 @@ export function ReviewDrawer({
               <Button onClick={onClose} disabled={busy}>Not now</Button>
               <Button variant="primary" size="lg" data-tour="approve-button" onClick={onApprove} disabled={busy || !preview.can_approve}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                {move ? `Approve the change · ${inr(net)} net` : `Approve and book ${inr(d.total_charge_paise)}`}
+                {copy ? `${copy.approve}${netText(d)}` : `Approve and book ${inr(d.total_charge_paise)}`}
               </Button>
             </div>
           </footer>
@@ -177,27 +178,29 @@ function Execution({ progress }: { progress: Progress }) {
   const failed = progress.steps.find((s) => s.status === "failed");
   const ok = progress.finished && progress.status === "done";
   const rolled = progress.status.includes("rolled");
-  const move = progress.kind === "move_trip";
+  const copy = changeCopy(progress.kind);
   const byHand = progress.steps.filter((s) => s.status === "failed");
   return (
     <div data-tour="exec-timeline">
       {ok && (
-        <Callout tone="green" icon={<CircleCheck className="h-4 w-4" />} title={`${move ? "Trip moved" : "Booked"}. ${done} of ${progress.steps.length} steps done.`}>
-          {move
-            ? `${inr(progress.total_refund_paise)} refunded and ${inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.`
+        <Callout tone="green" icon={<CircleCheck className="h-4 w-4" />} title={`${copy?.done ?? "Booked"}. ${done} of ${progress.steps.length} steps done.`}>
+          {copy
+            ? progress.kind === "modify"
+              ? "The airline decides each request and sets any fee. Every call is in the audit log."
+              : `${inr(progress.total_refund_paise)} refunded and ${inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.`
             : `${inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.`}
         </Callout>
       )}
       {ok && byHand.length > 0 && (
         <div className="mt-3">
           <Callout tone="amber" icon={<CircleX className="h-4 w-4" />} title={`${byHand.length} old booking${byHand.length === 1 ? "" : "s"} still to cancel by hand`}>
-            TBO wouldn&apos;t cancel {byHand.map((s) => s.label.replace(/^Cancel (the )?/, "")).join("; ")}. The new trip is safe. Hold that refund until it is cancelled.
+            TBO wouldn&apos;t cancel {byHand.map((s) => s.label.replace(/^Cancel (the )?/, "")).join("; ")}. {progress.kind === "move_trip" && "The new trip is safe. "}Hold that refund until it is cancelled.
           </Callout>
         </div>
       )}
       {progress.finished && progress.status === "failed" && (
         <Callout tone="red" icon={<CircleX className="h-4 w-4" />} title="Stopped partway: this needs you">
-          Step {failed?.seq} ({failed?.label}) failed. What could be undone was undone. Tickets already issued are kept and marked below, because undoing them costs a cancellation charge.{move ? " None of the old bookings were cancelled." : ""}
+          Step {failed?.seq} ({failed?.label}) failed. What could be undone was undone. Tickets already issued are kept and marked below, because undoing them costs a cancellation charge.{progress.kind === "move_trip" ? " None of the old bookings were cancelled." : ""}
         </Callout>
       )}
       {rolled && (
@@ -242,11 +245,6 @@ function Execution({ progress }: { progress: Progress }) {
       )}
     </div>
   );
-}
-
-/** Whole rupees, still in paise, so a net shown on screen equals the difference of the two figures beside it. */
-function rupees(paise: number) {
-  return Math.round(paise / 100) * 100;
 }
 
 function summarise(ledger: Progress["ledger"]) {

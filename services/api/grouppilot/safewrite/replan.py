@@ -82,6 +82,15 @@ def live_bookings(s: Session, trip_id: str) -> list[m.Booking]:
             .order_by(m.Booking.product, m.Booking.id).all())
 
 
+def live_tickets(b: m.Booking) -> dict[str, int]:
+    """TicketId of each traveller still on this PNR. Passengers come back in the order we sent them."""
+    d = _inner(get_tbo().air_booking_details(booking_id=b.data["booking_id"]) or {})
+    pax = d.get("FlightItinerary", d).get("Passenger") or []
+    order = b.data.get("pax_order") or b.data.get("travellers") or []
+    on = set(b.data.get("travellers") or [])
+    return {t: p["Ticket"]["TicketId"] for t, p in zip(order, pax, strict=False) if t in on and p.get("Ticket")}
+
+
 def _hotel_charge(detail: dict[str, Any], now: datetime) -> int:
     """The hotel's charge for cancelling now: the last CancelPolicies row whose FromDate has passed."""
     total = float(detail.get("TotalFare") or 0)
@@ -108,7 +117,10 @@ def cancellation_costs(s: Session, trip_id: str) -> dict[str, Any]:
         if b.product == "air":
             if b.status != "ticketed":
                 raise ValueError(f"PNR {b.data.get('pnr')} is {b.status}; finish ticketing before moving the trip")
-            r = _inner(tbo.air_cancellation_charges(b.data["booking_id"]))
+            if b.data.get("pax_order"):  # some travellers already left this PNR: price only the tickets still live
+                r = _inner(tbo.air_cancellation_charges(b.data["booking_id"], 2, list(live_tickets(b).values())))
+            else:
+                r = _inner(tbo.air_cancellation_charges(b.data["booking_id"]))
             charge = _paise(r.get("CancellationCharge"))
             what = f"{b.data.get('flight')} PNR {b.data.get('pnr')}"
             source = "TBO GetCancellationCharges"
@@ -293,6 +305,30 @@ def latest_comparison(s: Session, trip_id: str) -> dict[str, Any] | None:
             "change_id": open_change.id if open_change else None}
 
 
+def cancel_ops(s: Session, trip_id: str, costs: dict[str, Any], why: str) -> list[dict[str, Any]]:
+    """One step per live booking to cancel it with TBO, labelled with what it costs today."""
+    ops: list[dict[str, Any]] = []
+    by_id = {b.id: b for b in live_bookings(s, trip_id)}
+    for ln in costs["lines"]:
+        b = by_id[ln["booking_id"]]
+        fee = f"{inr(ln['charge_paise'])} charge" if ln["charge_paise"] else "no charge"
+        if b.product == "air":
+            part = {"request_type": 2, "ticket_ids": list(live_tickets(b).values())} if b.data.get("pax_order") else {}
+            ops.append(dict(op="air.change_request", params={
+                "booking_id": b.id, "tbo_booking_id": b.data["booking_id"], "pnr": b.data["pnr"], **part,
+                "cancellation_type": 3, "remarks": why, "label": f"Cancel {ln['what']} with the airline ({fee})"},
+                reversible=False, expected_paise=ln["charge_paise"]))
+        elif b.product == "hotel":
+            ops.append(dict(op="hotel.cancel", params={
+                "booking_id": b.id, "confirmation": b.data["confirmation"],
+                "label": f"Cancel {ln['what']} ({fee})"}, reversible=False, expected_paise=ln["charge_paise"]))
+        else:
+            ops.append(dict(op="transfer.cancel", params={
+                "booking_id": b.id, "supplier_id": b.data["supplier_id"],
+                "label": f"Cancel the {ln['what']} ({fee})"}, reversible=False, expected_paise=ln["charge_paise"]))
+    return ops
+
+
 # --- the change -----------------------------------------------------------------------------------------
 
 def propose_move(s: Session, trip_id: str, quote_id: str, proposed_by: str = "copilot") -> dict[str, Any]:
@@ -309,24 +345,7 @@ def propose_move(s: Session, trip_id: str, quote_id: str, proposed_by: str = "co
     ops: list[dict[str, Any]] = [o.model_dump(exclude={"seq"}) for o in keep]
 
     costs = cancellation_costs(s, trip_id)
-    by_id = {b.id: b for b in live_bookings(s, trip_id)}
-    for ln in costs["lines"]:
-        b = by_id[ln["booking_id"]]
-        fee = f"{inr(ln['charge_paise'])} charge" if ln["charge_paise"] else "no charge"
-        if b.product == "air":
-            ops.append(dict(op="air.change_request", params={
-                "booking_id": b.id, "tbo_booking_id": b.data["booking_id"], "pnr": b.data["pnr"],
-                "cancellation_type": 3, "remarks": "Client moved the trip: cancel per fare rules",
-                "label": f"Cancel {ln['what']} with the airline ({fee})"}, reversible=False,
-                expected_paise=ln["charge_paise"]))
-        elif b.product == "hotel":
-            ops.append(dict(op="hotel.cancel", params={
-                "booking_id": b.id, "confirmation": b.data["confirmation"],
-                "label": f"Cancel {ln['what']} ({fee})"}, reversible=False, expected_paise=ln["charge_paise"]))
-        else:
-            ops.append(dict(op="transfer.cancel", params={
-                "booking_id": b.id, "supplier_id": b.data["supplier_id"],
-                "label": f"Cancel the {ln['what']} ({fee})"}, reversible=False, expected_paise=ln["charge_paise"]))
+    ops += cancel_ops(s, trip_id, costs, "Client moved the trip: cancel per fare rules")
     start, end = date.fromisoformat(plan["start"]), date.fromisoformat(plan["end"])
     ops.append(dict(op="trip.reschedule", params={"start": plan["start"], "end": plan["end"],
                     "quote_id": quote_id, "label": f"Move the trip to {start:%d} to {end:%d %b} in GroupPilot"},

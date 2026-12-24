@@ -70,7 +70,7 @@ export function GuideBar() {
       <div ref={ref} className="flex items-center gap-3 border-b border-brand-100 bg-gradient-to-r from-brand-50 via-white to-white px-5 py-2 text-[13px]">
         <Compass className="h-4 w-4 text-brand" />
         <span className="text-ink-2">
-          <span className="font-semibold text-ink">New here?</span> Take the 3-minute guided demo: a brief comes in, 28 people get booked safely, and a cancelled flight gets fixed.
+          <span className="font-semibold text-ink">New here?</span> Take the 3-minute guided demo: 28 people get booked, the client changes the dates, and one approval moves the whole trip.
         </span>
         <div className="ml-auto flex items-center gap-2">
           {whatIfs}
