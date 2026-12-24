@@ -26,7 +26,7 @@ import { CopilotPanel, type LiveTurn } from "@/components/trip/CopilotPanel";
 import { BriefCard, PlanView } from "@/components/trip/PlanView";
 import { MoveOptions, type MoveComparison } from "@/components/trip/MoveOptions";
 import { MOVE_ASK, ZENITH } from "@/components/tour/steps";
-import { changeCopy, netText } from "@/lib/change";
+import { changeCopy, netText, refundLessCharges } from "@/lib/change";
 import { ProgressStrip } from "@/components/trip/ProgressStrip";
 import { ReviewDrawer } from "@/components/trip/ReviewDrawer";
 import { PaymentsPanel, TravellersTable } from "@/components/trip/TripTabs";
@@ -312,7 +312,9 @@ export default function TripPage() {
               action={<Button variant="dark" size="md" data-tour="review-button" onClick={() => openChange(open.change_id)}>Review and approve</Button>}
             >
               {tidy(open.summary)}. Proposed by the copilot; nothing {changeCopy(open.kind) ? "changes" : "is booked"} until you approve.
-              {open.total_refund_paise > 0 && <> Refunds {inr(open.total_refund_paise)}.</>}
+              {open.total_refund_paise > 0 && (refundLessCharges(open.kind)
+                ? <> {inr(open.total_refund_paise)} refund less {inr(open.total_charge_paise)} in charges.</>
+                : <> Refunds {inr(open.total_refund_paise)}.</>)}
             </Callout>
           )}
           {!open && lastDone && (

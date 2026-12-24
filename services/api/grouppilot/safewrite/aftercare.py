@@ -279,7 +279,7 @@ def _fewer_rooms(s: Session, trip: m.Trip, old: m.Quote, people: list[m.Travelle
     line = next(x for x in cancellation_costs(s, trip.id)["lines"] if x["booking_id"] == b.id)
     if line["charge_paise"]:
         return ({"before": f"{have} rooms at {b.data['hotel']}",
-                 "after": f"{have} rooms kept: cancelling now would cost {inr(line['charge_paise'])}"}, {}, [])
+                 "after": f"{have} rooms kept, because cancelling now would cost {inr(line['charge_paise'])}"}, {}, [])
     opt = s.query(m.SearchOption).filter_by(trip_id=trip.id, option_id=b.data["option_id"]).one().data
     ctx = registry.ToolContext(session=s, actor="copilot", trip_id=trip.id)
     r = registry.call(ctx, "search_hotels", {
@@ -289,7 +289,7 @@ def _fewer_rooms(s: Session, trip: m.Trip, old: m.Quote, people: list[m.Travelle
     same_room = [h for h in found if h["room"] == opt.get("room_name")] or found
     if not same_room:
         return ({"before": f"{have} rooms at {b.data['hotel']}",
-                 "after": f"{have} rooms kept: the hotel has no {need} more to sell while we hold these"}, {}, [])
+                 "after": f"{have} rooms kept, because the hotel doesn't have {_count(need, 'other room')} free to swap to"}, {}, [])
     h = min(same_room, key=lambda o: o["total_inr"])
     note = {"before": f"{have} rooms at {b.data['hotel']}", "after": f"{need} rooms at {b.data['hotel']}"}
     cancel = dict(op="hotel.cancel", params={
@@ -387,7 +387,7 @@ def propose_join(s: Session, trip_id: str, names: list[str], origin: str, propos
                         check_out=end.isoformat(), rooms=need)
         here = [h for h in found if main and h["hotel"] == options[main]["hotel_name"]]
         if not here:
-            raise ValueError(f"{options[main]['hotel_name'] if main else 'The hotel'} has no {need} more rooms to sell")
+            raise ValueError(f"{options[main]['hotel_name'] if main else 'The hotel'} doesn't have {_count(need, 'more room')} free")
         h = min(here, key=lambda o: (o["room"] != options[main]["room_name"], not o["refundable"], o["total_inr"]))
         chosen.append(h["option_id"])
         room = f"{_count(need, 'more room')} at {h['hotel']} ({h['room']})"

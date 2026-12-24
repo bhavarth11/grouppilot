@@ -35,6 +35,11 @@ export function changeCopy(kind: string) {
   return COPY[kind] ?? null;
 }
 
+/** Drop-outs and cancellations: a refund with charges taken off it, so screens name the gross and the net. */
+export function refundLessCharges(kind: string) {
+  return kind === "remove_traveller" || kind === "cancel_trip";
+}
+
 const rupees = (paise: number) => Math.round(paise / 100) * 100;
 
 /** Charges less refunds, from the two figures as shown on screen, so the three always add up. */

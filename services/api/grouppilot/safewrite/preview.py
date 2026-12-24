@@ -3,6 +3,7 @@ Builder 1 extends the checks (live re-price via PreBook and FareQuote, seat coun
 
 from __future__ import annotations
 
+import math
 from datetime import UTC, datetime
 
 from sqlalchemy.orm import Session
@@ -33,12 +34,15 @@ def preview(s: Session, change_id: str) -> Preview:
     trip = s.get(m.Trip, diff.trip_id)
     policy = get_policy()
     now = datetime.now(UTC).replace(tzinfo=None)
+    # Minutes left, not a clock time: the demo runs on its own date, and the desk may be in another time zone.
+    left = math.ceil((diff.expires_at - now).total_seconds() / 60)
     checks = [
         Check(name="status", ok=row.status == "proposed", detail=f"Change is {row.status}"),
         Check(name="trip_version", ok=trip is not None and trip.version == diff.base_version,
               detail="Trip unchanged since this was proposed" if trip and trip.version == diff.base_version
               else "The trip changed since this was proposed: propose again"),
-        Check(name="not_expired", ok=diff.expires_at > now, detail=f"Proposal valid until {diff.expires_at:%d %b %H:%M}"),
+        Check(name="not_expired", ok=diff.expires_at > now, detail=f"Proposal valid for {left} more minute{'' if left == 1 else 's'}" if left > 0
+              else "This proposal has expired: propose again"),
     ]
     first_irreversible = next((o.seq for o in diff.ops if not o.reversible), None)
     late_reversible = [o for o in diff.ops if first_irreversible and o.seq > first_irreversible and o.reversible
