@@ -3,7 +3,7 @@
 import { ArrowRight, Check, CircleCheck, CircleX, FileSignature, Loader2, Lock, RotateCcw, ShieldCheck, Undo2, X } from "lucide-react";
 import { useEffect } from "react";
 import type { Preview, Progress } from "@/lib/api";
-import { changeCopy, net, netText } from "@/lib/change";
+import { changeCopy, net, netText, refundLessCharges } from "@/lib/change";
 import { day, inr, tidy } from "@/lib/format";
 import { Badge, Button, Callout, cx, Meter, RuleChip } from "@/components/ui";
 
@@ -70,7 +70,7 @@ export function ReviewDrawer({
                   <>
                     <Figure label={due < 0 ? "Comes back" : "Net to pay"} value={inr(Math.abs(due))} strong />
                     <Figure label={d.kind === "move_trip" ? "New trip and charges" : "Charges"} value={inr(d.total_charge_paise)} />
-                    <Figure label="Refunds to payers" value={inr(d.total_refund_paise)} />
+                    <Figure label={refundLessCharges(d.kind) ? "Refund before charges" : "Refunds to payers"} value={inr(d.total_refund_paise)} />
                   </>
                 ) : (
                   <>
@@ -187,6 +187,8 @@ function Execution({ progress }: { progress: Progress }) {
           {copy
             ? progress.kind === "modify"
               ? "The airline decides each request and sets any fee. Every call is in the audit log."
+              : refundLessCharges(progress.kind)
+              ? `${inr(progress.total_refund_paise)} refund less ${inr(progress.total_charge_paise)} in charges${netText(progress)}. Every call is in the audit log.`
               : `${inr(progress.total_refund_paise)} refunded and ${inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.`
             : `${inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.`}
         </Callout>

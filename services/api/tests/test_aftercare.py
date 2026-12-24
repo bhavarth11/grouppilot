@@ -51,7 +51,8 @@ def _drop(api, names: str, gone: int, rooms: int) -> dict:
 def test_two_people_drop_out_and_the_trip_can_still_move(api):
     _book(api)
     d = _drop(api, "Pooja Shetty and Nikhil Patil", 2, 14)  # 13 more rooms aren't on sale while we hold 14
-    assert "hotel.cancel" not in [o["op"] for o in d["ops"]] and "14 rooms kept" in " ".join(d["after"])
+    assert "hotel.cancel" not in [o["op"] for o in d["ops"]] and any(
+        x == "14 rooms kept, because the hotel doesn't have 13 other rooms free to swap to" for x in d["after"]), d["after"]
     # Nobody still travelling pays more: only Zenith's bill moves, by their fares less the airline's charges.
     assert {x["payer_id"] for x in d["money"]} == {"zg_pay_company"} and d["total_charge_paise"] == 4 * 3500 * 100
     # The 26 who are left can still be moved, and nobody's ticket is cancelled twice.
@@ -76,6 +77,9 @@ def test_cancelling_the_whole_trip_refunds_payers_less_the_charges(api):
     r = _say(api, "Zenith wants to cancel the whole offsite. What do we get back?")
     assert r["steps"][-1]["tool"] == "propose_calling_off_trip", r["reply"]
     d = _diff(api, r)
+    # Time left, not a date: the demo's own date would contradict it.
+    checks = {c["name"]: c["detail"] for c in api.get(f"/changes/{d['change_id']}").json()["checks"]}
+    assert checks["not_expired"] == "Proposal valid for 120 more minutes"
     paid = api.get(f"/views/trips/{ZENITH}/plan").json()["quote"]["total_paise"]
     assert d["total_refund_paise"] == paid and d["total_charge_paise"] == 28 * 2 * 3500 * 100
     out = _run(api, d["change_id"])
