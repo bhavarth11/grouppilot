@@ -33,7 +33,7 @@ from sqlalchemy.orm import Session
 
 from ..adapters.tbo import get_tbo
 from ..contracts.change import ChangeDiff, MoneyLine, Op
-from ..contracts.quote import Quote
+from ..contracts.quote import PayerTotal, Quote
 from ..core import audit
 from ..core import models as m
 from ..core.money import inr
@@ -131,13 +131,15 @@ def cancellation_costs(s: Session, trip_id: str) -> dict[str, Any]:
             what = f"{b.data.get('rooms')} rooms at {b.data.get('hotel')}"
             source = "hotel cancellation policy"
         else:
-            d = tbo.transfer_booking_detail(reference_id=b.data.get("reference"))
+            experience = b.product == "experience"
+            d = (tbo.experience_booking_detail(b.data["reference"]) if experience
+                 else tbo.transfer_booking_detail(reference_id=b.data.get("reference")))
             d = d.get("BookingDetail", d) if isinstance(d, dict) else {}
             until = d.get("FreeCancellationUntil")
             free = bool(until) and now <= datetime.fromisoformat(str(until))
             charge = 0 if free else b.amount_paise
-            what = f"{b.data.get('vehicle')} transfer"
-            source = "transfer free-cancellation window"
+            what = b.data["name"] if experience else f"{b.data.get('vehicle')} transfer"
+            source = f"{b.product} free-cancellation window"
         lines.append({"booking_id": b.id, "product": b.product, "what": what, "paid_paise": b.amount_paise,
                       "charge_paise": min(charge, b.amount_paise), "source": source})
     return {"lines": lines, "charge_paise": sum(x["charge_paise"] for x in lines),
@@ -156,6 +158,11 @@ def _search(ctx: registry.ToolContext, name: str, **args: Any) -> list[dict[str,
     if not r.ok:
         raise RuntimeError(r.summary)
     return r.data["options"]
+
+
+def with_markup(paise: int) -> int:
+    """A supplier price as the client pays it, in whole rupees."""
+    return _rupees(round(paise * (1 + BuildQuoteIn.model_fields["markup_pct"].default / 100)))
 
 
 def plan_for(s: Session, trip_id: str, start: date, end: date, hotel_rule: str, current_hotel: str | None,
@@ -196,6 +203,17 @@ def plan_for(s: Session, trip_id: str, start: date, end: date, hotel_rule: str, 
             if t:
                 items.append({"option_id": min(t, key=lambda o: o["total_inr"])["option_id"],
                               "travellers": f"origin:{origin}"})
+    # Things to do: whatever is booked today moves with the trip if it has room that day. The rest is offered.
+    todo = _search(ctx, "search_experiences", trip_id=trip_id, city_code=city, date=start.isoformat(),
+                   pax=trip["travellers"])
+    todo = [e for e in todo if e["starts"] >= (arrive_by or "")]  # everyone has landed by then
+    booked_codes = {b.data["code"]: b.data["name"] for b in live_bookings(s, trip_id) if b.product == "experience"}
+    items += [{"option_id": e["option_id"], "travellers": "all"} for e in todo if e["code"] in booked_codes]
+    on_sale = {e["code"] for e in todo}
+    lost = [name for code, name in booked_codes.items() if code not in on_sale]
+    things = [{"option_id": e["option_id"], "name": e["name"], "starts": e["starts"], "code": e["code"],
+               "included": e["code"] in booked_codes, "per_head_paise": with_markup(e["per_person_inr"] * 100),
+               "total_paise": with_markup(e["total_inr"] * 100)} for e in todo]
     infants = trip["pax_types"].get("infant", 0)
     rooms = math.ceil((trip["travellers"] - infants) / 2)
     hotels = step("search_hotels", trip_id=trip_id, city_code=city, check_in=start.isoformat(),
@@ -228,7 +246,7 @@ def plan_for(s: Session, trip_id: str, start: date, end: date, hotel_rule: str, 
     return {"quote_id": quote.id, "start": start.isoformat(), "end": end.isoformat(), "hotel": h["hotel"],
             "hotel_stars": h["stars"], "hotel_area": h["area"], "hotel_notes": h.get("notes"), "room": h["room"],
             "cancel_by": h.get("cancel_by"), "total_paise": quote.total_paise, "per_head_paise": quote.per_head_paise,
-            "late_groups": late, "flights": flights, "warnings": view["warnings"]}
+            "things_to_do": things, "lost_experiences": lost, "late_groups": late, "flights": flights, "warnings": view["warnings"]}
 
 
 # --- 3. the comparison ----------------------------------------------------------------------------------
@@ -295,11 +313,11 @@ def latest_comparison(s: Session, trip_id: str) -> dict[str, Any] | None:
     first = opts[0]
     keep = ("n", "quote_id", "start", "end", "hotel", "hotel_stars", "hotel_area", "hotel_notes", "room", "cancel_by",
             "total_paise", "same_hotel", "cancellation_paise", "price_diff_paise", "extra_paise",
-            "per_head_after_paise", "budget_paise", "late_groups", "flights")
+            "per_head_after_paise", "budget_paise", "late_groups", "flights", "things_to_do", "lost_experiences")
     open_change = (s.query(m.Change).filter(m.Change.trip_id == trip_id, m.Change.kind == "move_trip",
                                             m.Change.status.in_(("proposed", "approved"))).first())
-    picked = next((op["params"].get("quote_id") for op in open_change.diff["ops"] if op["op"] == "trip.reschedule"),
-                  None) if open_change else None
+    picked = next((op["params"].get("option_id") or op["params"].get("quote_id") for op in open_change.diff["ops"]
+                   if op["op"] == "trip.reschedule"), None) if open_change else None
     return {"current": first["current"], "cancellation": first["cancellation"], "travellers": first["travellers"],
             "options": [{k: o.get(k) for k in keep} for o in opts], "picked_quote_id": picked,
             "change_id": open_change.id if open_change else None}
@@ -323,7 +341,7 @@ def cancel_ops(s: Session, trip_id: str, costs: dict[str, Any], why: str) -> lis
                 "booking_id": b.id, "confirmation": b.data["confirmation"],
                 "label": f"Cancel {ln['what']} ({fee})"}, reversible=False, expected_paise=ln["charge_paise"]))
         else:
-            ops.append(dict(op="transfer.cancel", params={
+            ops.append(dict(op=f"{b.product}.cancel", params={
                 "booking_id": b.id, "supplier_id": b.data["supplier_id"],
                 "label": f"Cancel the {ln['what']} ({fee})"}, reversible=False, expected_paise=ln["charge_paise"]))
     return ops
@@ -331,7 +349,33 @@ def cancel_ops(s: Session, trip_id: str, costs: dict[str, Any], why: str) -> lis
 
 # --- the change -----------------------------------------------------------------------------------------
 
-def propose_move(s: Session, trip_id: str, quote_id: str, proposed_by: str = "copilot") -> dict[str, Any]:
+def with_lines(quote: Quote, extra: Quote) -> Quote:
+    """One quote with another's lines added, its totals and payer shares recomputed."""
+    lines = [*quote.lines, *extra.lines]
+    total = sum(ln.amount_paise for ln in lines)
+    supplier = quote.supplier_total_paise + extra.supplier_total_paise
+    by: dict[str, int] = defaultdict(int)
+    for ln in lines:
+        by[ln.payer_id] += ln.amount_paise
+    names = {b.payer_id: b.payer_name for b in [*quote.by_payer, *extra.by_payer]}
+    heads = len({t for ln in lines for t in ln.travellers})
+    return quote.model_copy(update={
+        "lines": lines, "supplier_total_paise": supplier, "total_paise": total, "markup_paise": total - supplier,
+        "per_head_paise": total // max(1, heads),
+        "by_payer": [PayerTotal(payer_id=p, payer_name=names.get(p, p), amount_paise=a)
+                     for p, a in sorted(by.items(), key=lambda kv: -kv[1])]})
+
+
+def price_experiences(s: Session, trip_id: str, option_ids: list[str]) -> Quote:
+    for x in option_ids:
+        row = s.query(m.SearchOption).filter_by(trip_id=trip_id, option_id=x).first()
+        if row is None or row.product != "experience":
+            raise ValueError(f"{x} is not an experience found for this trip")
+    return build(s, BuildQuoteIn(trip_id=trip_id, items=[{"option_id": x, "travellers": "all"} for x in option_ids]))[0]
+
+
+def propose_move(s: Session, trip_id: str, quote_id: str, proposed_by: str = "copilot",
+                 add_experiences: list[str] | None = None) -> dict[str, Any]:
     """One change: book the chosen option, then cancel what was booked, then move the trip's dates."""
     policy = get_policy()
     trip = s.get(m.Trip, trip_id)
@@ -340,6 +384,20 @@ def propose_move(s: Session, trip_id: str, quote_id: str, proposed_by: str = "co
         raise ValueError(f"{quote_id} is not an option for moving {trip_id}")
     plan = row.data["plan_change"]
     quote = Quote.model_validate({**row.data, "status": "draft"})
+    if add_experiences:
+        start_day = plan["start"]
+        have = {ln.option_id for ln in quote.lines}
+        wanted = [x for x in dict.fromkeys(add_experiences) if x not in have]
+        extra = price_experiences(s, trip_id, wanted) if wanted else None
+        if extra and any(s.query(m.SearchOption).filter_by(trip_id=trip_id, option_id=x).one()
+                         .data["service_date"][:10] != start_day for x in wanted):
+            raise ValueError("That experience was priced for another date: compare the options again")
+        if extra:  # its own quote, so the option on the card keeps its price
+            quote = with_lines(quote, extra).model_copy(update={"id": f"q_{uuid.uuid4().hex[:10]}"})
+            quote_id = quote.id
+            data = {**quote.model_dump(mode="json"), "status": "superseded", "plan_change": plan}
+            s.add(m.Quote(id=quote.id, trip_id=trip_id, status="superseded", total_paise=quote.total_paise, data=data))
+            s.flush()
     new_ops, deadlines, after = build_ops(s, quote)
     keep = [o for o in new_ops if o.op not in ("ledger.post", "notify")]
     ops: list[dict[str, Any]] = [o.model_dump(exclude={"seq"}) for o in keep]
@@ -348,7 +406,7 @@ def propose_move(s: Session, trip_id: str, quote_id: str, proposed_by: str = "co
     ops += cancel_ops(s, trip_id, costs, "Client moved the trip: cancel per fare rules")
     start, end = date.fromisoformat(plan["start"]), date.fromisoformat(plan["end"])
     ops.append(dict(op="trip.reschedule", params={"start": plan["start"], "end": plan["end"],
-                    "quote_id": quote_id, "label": f"Move the trip to {start:%d} to {end:%d %b} in GroupPilot"},
+                    "quote_id": quote_id, "option_id": row.id, "label": f"Move the trip to {start:%d} to {end:%d %b} in GroupPilot"},
                     reversible=True))
     ops.append(dict(op="ledger.post", params={"quote_id": quote_id,
                     "label": "Post refunds, new charges and cancellation charges to each payer's ledger"},

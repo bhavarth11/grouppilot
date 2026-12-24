@@ -60,6 +60,7 @@ class MockState:
             self.bookings: dict[str, dict[str, Any]] = {}  # air, by str(BookingId)
             self.hotel_bookings: dict[str, dict[str, Any]] = {}  # by ConfirmationNumber
             self.transfer_bookings: dict[str, dict[str, Any]] = {}  # by BookingId
+            self.experience_bookings: dict[str, dict[str, Any]] = {}  # by BookingId
             self.change_requests: dict[str, dict[str, Any]] = {}  # by str(ChangeRequestId)
             self.seats_sold: dict[str, int] = {}  # flight key -> seats held or ticketed
             self.rooms_sold: dict[str, int] = {}  # "hotel!room!night" -> rooms booked

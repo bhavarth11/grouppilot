@@ -1,4 +1,5 @@
-"""Smaller changes to a booked trip: people drop out, the client cancels everything, or a name is wrong.
+"""Smaller changes to a booked trip: people drop out, the client cancels everything, adds an experience, or a name
+is wrong.
 
 Like ``replan`` (moving the whole trip), each one asks TBO what it costs today and ends as one proposed change that
 an agent approves. TBO has no amend call, so:
@@ -43,6 +44,8 @@ from .replan import (
     cancellation_costs,
     live_bookings,
     live_tickets,
+    price_experiences,
+    with_lines,
 )
 from .token import diff_sha256
 
@@ -291,6 +294,36 @@ def _fewer_rooms(s: Session, trip: m.Trip, old: m.Quote, people: list[m.Travelle
         "label": f"Cancel the {have}-room booking at {b.data['hotel']} (no charge)"}, reversible=False,
         expected_paise=0)
     return note, {b.data["option_id"]: h["option_id"]}, [cancel]
+
+
+# --- something to do ------------------------------------------------------------------------------------
+
+def propose_experience(s: Session, trip_id: str, option_ids: list[str], proposed_by: str = "copilot") -> dict[str, Any]:
+    """Add experiences for everyone to a booked trip. Payers are the same as for the rest of the trip."""
+    trip = _trip(s, trip_id)
+    old = booked_quote(s, trip_id)
+    if old is None:
+        raise ValueError("This trip has no booked quote to add to")
+    extra = price_experiences(s, trip_id, list(dict.fromkeys(option_ids)))
+    quote = with_lines(Quote.model_validate({**old.data, "status": "draft"}), extra).model_copy(
+        update={"id": f"q_{uuid.uuid4().hex[:10]}"})
+    s.add(m.Quote(id=quote.id, trip_id=trip_id, status="superseded", total_paise=quote.total_paise,
+                  data={**quote.model_dump(mode="json"), "status": "superseded"}))  # accepted when the change runs
+    s.flush()
+    book, deadlines, after = build_ops(s, extra)
+    ops = [o.model_dump(exclude={"seq"}) for o in book if o.op not in ("ledger.post", "notify")]
+    names = _and([ln.description for ln in {x.option_id: x for x in extra.lines}.values()])
+    ops += [dict(op="trip.update", params={"quote_id": quote.id, "label": "Add it to the trip's plan"}, reversible=True),
+            dict(op="ledger.post", params={"quote_id": quote.id, "label": "Post each payer's share to the ledger"},
+                 reversible=True),
+            dict(op="notify", params={"quote_id": quote.id, "label": "Send travellers the updated plan"},
+                 reversible=True)]
+    money = [MoneyLine(payer_id=ln.payer_id, kind="charge", amount_paise=ln.amount_paise,
+                       description=f"{ln.description} ({len(ln.travellers)} travellers)") for ln in extra.lines]
+    diff = _save(s, trip, "add_experience", f"Add {names}", [], after, ops, money, deadlines, proposed_by)
+    return {"change": diff, "names": names, "total_paise": extra.total_paise, "per_head_paise": extra.per_head_paise,
+            "new_total_paise": quote.total_paise, "new_per_head_paise": quote.per_head_paise,
+            "net_paise": _rupees(diff.total_charge_paise)}
 
 
 # --- a name is wrong ------------------------------------------------------------------------------------

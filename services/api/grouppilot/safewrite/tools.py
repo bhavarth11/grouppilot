@@ -75,6 +75,8 @@ class CompareMovesIn(BaseModel):
 class ProposeMoveIn(BaseModel):
     trip_id: str
     quote_id: str = Field(description="The option's quote_id from compare_trip_moves")
+    add_experiences: list[str] = Field(default_factory=list, description="Optional: option_ids from that option's "
+                                                                         "things_to_do to book for everyone")
 
 
 def round_inr(paise: int) -> int:
@@ -105,7 +107,10 @@ def compare_trip_moves(ctx: ToolContext, args: CompareMovesIn) -> ToolResult:
         "options": [{"n": o["n"], "quote_id": o["quote_id"], "dates": f'{o["start"]} to {o["end"]}',
                      "hotel": o["hotel"], "same_hotel": o["same_hotel"], "new_total_inr": round_inr(o["total_paise"]),
                      "price_diff_inr": round_inr(o["price_diff_paise"]), "extra_inr": round_inr(o["extra_paise"]),
-                     "per_head_inr": round_inr(o["per_head_after_paise"]), "late_groups": o["late_groups"]}
+                     "per_head_inr": round_inr(o["per_head_after_paise"]), "late_groups": o["late_groups"],
+                     "things_to_do": [{"option_id": e["option_id"], "name": e["name"], "included": e["included"],
+                                       "per_head_inr": round_inr(e["per_head_paise"])} for e in o["things_to_do"]],
+                     "experiences_lost": o["lost_experiences"]}
                     for o in out["options"]],
     }
     return ToolResult(view, f"Compared {len(out['options'])} ways to move the trip; cancelling today costs "
@@ -120,7 +125,8 @@ def propose_trip_move(ctx: ToolContext, args: ProposeMoveIn) -> ToolResult:
     from . import replan
 
     proposer = ctx.actor if ctx.actor in ("copilot", "agent", "bot") else "system"
-    out = replan.propose_move(ctx.session, args.trip_id, args.quote_id, proposed_by=proposer)
+    out = replan.propose_move(ctx.session, args.trip_id, args.quote_id, proposed_by=proposer,
+                              add_experiences=args.add_experiences)
     d = out["change"]
     return ToolResult(
         {"change_id": d.change_id, "summary": d.summary, "total_charge_inr": d.total_charge_paise // 100,
@@ -199,3 +205,20 @@ def propose_name_correction(ctx: ToolContext, args: NameCorrectionIn) -> ToolRes
 
     out = aftercare.propose_name_correction(ctx.session, args.trip_id, args.traveller_id, args.new_name, _proposer(ctx))
     return _proposal(out, old_name=out["old_name"], new_name=out["new_name"], tickets=out["tickets"])
+
+
+class AddExperienceIn(BaseModel):
+    trip_id: str
+    option_ids: list[str] = Field(min_length=1, description="option_ids from search_experiences")
+
+
+@tool("propose_experience", "Propose adding experiences (a boat trip, a group dinner) for everyone on a booked trip. "
+      "Shows who pays what and the new per-head price. Nothing is booked until the agent approves it in GroupPilot.",
+      "propose", AddExperienceIn)
+def propose_experience(ctx: ToolContext, args: AddExperienceIn) -> ToolResult:
+    from . import aftercare
+
+    out = aftercare.propose_experience(ctx.session, args.trip_id, args.option_ids, _proposer(ctx))
+    return _proposal(out, adding=out["names"], per_head_inr=round_inr(out["per_head_paise"]),
+                     new_total_inr=round_inr(out["new_total_paise"]),
+                     new_per_head_inr=round_inr(out["new_per_head_paise"]))

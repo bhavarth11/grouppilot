@@ -14,6 +14,7 @@ AIR = "/BookingEngineService_Air/AirService.svc/rest"
 SHARED = "/SharedServices/SharedData.svc/rest"
 HOTEL = "/TBOHolidays_HotelAPI"
 TRANSFER = "/TransferAPI"
+EXPERIENCE = "/ExperienceAPI"  # ours
 
 
 class TboError(RuntimeError):
@@ -101,6 +102,9 @@ class TboClient:
 
     def _transfer(self, method: str, body: dict[str, Any], ok: tuple[int, ...] = (200,)) -> dict[str, Any]:
         return self._status(self.s.tbo_hotel_base_url, f"{TRANSFER}/{method}", body, f"Transfer.{method}", ok)
+
+    def _experience(self, method: str, body: dict[str, Any], ok: tuple[int, ...] = (200,)) -> dict[str, Any]:
+        return self._status(self.s.tbo_hotel_base_url, f"{EXPERIENCE}/{method}", body, f"Experience.{method}", ok)
 
     # air ------------------------------------------------------------------
     def air_search(self, origin: str, destination: str, day: date, adults: int, children: int = 0,
@@ -239,6 +243,25 @@ class TboClient:
 
     def transfer_cancel(self, booking_id: str) -> dict[str, Any]:
         return self._transfer("Cancel", {"BookingId": booking_id})
+
+    # experiences (our own shape, not TBO's) ---------------------------------
+    def experience_search(self, city_code: str, day: date, pax: int) -> dict[str, Any]:
+        return self._experience("Search", {"CityCode": city_code, "ExperienceDate": day.isoformat(), "PaxCount": pax})
+
+    def experience_book(self, code: str, day: date, pax: int, reference_id: str,
+                        total_fare: float | None = None) -> dict[str, Any]:
+        body: dict[str, Any] = {"ExperienceCode": code, "ExperienceDate": day.isoformat(), "PaxCount": pax,
+                                "ClientReferenceId": reference_id}
+        if total_fare is not None:
+            body["TotalFare"] = total_fare
+        return self._experience("Book", body)
+
+    def experience_booking_detail(self, reference_id: str) -> dict[str, Any] | None:
+        data = self._experience("BookingDetail", {"ClientReferenceId": reference_id}, ok=(200, 404))
+        return data if data["Status"]["Code"] == 200 else None
+
+    def experience_cancel(self, booking_id: str) -> dict[str, Any]:
+        return self._experience("Cancel", {"BookingId": booking_id})
 
 
 def _json(r: httpx.Response) -> dict[str, Any]:

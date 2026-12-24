@@ -98,7 +98,8 @@
               "disruption_rebook",
               "refund",
               "move_trip",
-              "cancel_trip"
+              "cancel_trip",
+              "add_experience"
             ],
             "title": "Kind",
             "type": "string"
@@ -374,6 +375,8 @@
                   "air.change_request",
                   "transfer.book",
                   "transfer.cancel",
+                  "experience.book",
+                  "experience.cancel",
                   "ledger.post",
                   "notify",
                   "group_desk.request",
@@ -406,6 +409,8 @@
               "air.change_request",
               "transfer.book",
               "transfer.cancel",
+              "experience.book",
+              "experience.cancel",
               "ledger.post",
               "notify",
               "group_desk.request",

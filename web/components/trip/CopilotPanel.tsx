@@ -153,7 +153,7 @@ function WorkBox({ steps, running, notes, done }: { steps: Step[]; running?: str
       <button onClick={() => setOpen(!open)} className="flex w-full items-center gap-2 text-left">
         {done ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Loader2 className="h-3.5 w-3.5 animate-spin text-brand" />}
         <span className="font-medium text-ink-2">
-          {done ? `Done · ${steps.length} step${steps.length === 1 ? "" : "s"}${searches ? ` · ${searches} TBO searches` : ""}${failed ? ` · ${failed} failed` : ""}` : "Working on your request…"}
+          {done ? `Done · ${steps.length} step${steps.length === 1 ? "" : "s"}${searches ? ` · ${searches} TBO search${searches === 1 ? "" : "es"}` : ""}${failed ? ` · ${failed} failed` : ""}` : "Working on your request…"}
         </span>
         <ChevronDown className={cx("ml-auto h-3.5 w-3.5 text-faint transition-transform", open && "rotate-180")} />
       </button>

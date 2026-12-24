@@ -118,3 +118,75 @@ def test_moving_after_a_name_request_is_open_does_not_hide_the_ticket_tbo_wont_c
     out = _run(api, _change(_say(api, "Go with option 1")))
     assert out["status"] == "done"
     assert len(out["needs_attention"]) == 2  # his two PNRs have an open request: the agent finishes them by hand
+
+
+def _experiences() -> list[dict]:
+    return [b for b in STATE.experience_bookings.values() if b["BookingStatus"] == "Confirmed"]
+
+
+def test_an_experience_is_added_for_the_whole_group_and_nothing_else_changes(api):
+    _book(api)
+    r = _say(api, "Any experiences for the whole group on the first evening?")
+    assert r["steps"][-1]["tool"] == "search_experiences" and "Sunset cruise" in r["reply"], r["reply"]
+    assert "Spice farm" not in r["reply"]  # starts before everyone has landed
+    before = api.get(f"/views/trips/{ZENITH}/plan").json()["quote"]
+    r = _say(api, "Add the sunset cruise")
+    assert r["steps"][-1]["tool"] == "propose_experience" and r["steps"][-1]["ok"], r["reply"]
+    d = _diff(api, r)
+    assert [o["op"] for o in d["ops"]] == ["experience.book", "trip.update", "ledger.post", "notify"]
+    assert not _experiences()  # nothing is booked before approval
+    out = _run(api, d["change_id"])
+    assert out["status"] == "done" and not out["needs_attention"], out
+    assert [b["PaxCount"] for b in _experiences()] == [28]
+    plan = api.get(f"/views/trips/{ZENITH}/plan").json()
+    assert plan["quote"]["total_paise"] - before["total_paise"] == d["total_charge_paise"]
+    assert sum(p["amount_paise"] for p in plan["quote"]["by_payer"]) == plan["quote"]["total_paise"]
+    assert [e["name"] for e in plan["experiences"]] == ["Sunset cruise on the Mandovi"]
+    assert len(plan["groups"]) == 3 and plan["hotels"] and plan["transfers"]
+
+
+def test_a_booked_experience_moves_with_the_trip_and_is_refunded_on_cancellation(api):
+    _book(api)
+    _run(api, _change(_say(api, "Add the sunset cruise")))
+    r = _say(api, ASK)
+    assert r["steps"][-1]["ok"], r["reply"]
+    opts = api.get(f"/views/trips/{ZENITH}/moves").json()["options"]
+    n = next(o["n"] for o in opts if any(e["included"] for e in o["things_to_do"]))
+    out = _run(api, _change(_say(api, f"Go with option {n}")))
+    assert out["status"] == "done" and not out["needs_attention"], out
+    start = api.get(f"/views/trips/{ZENITH}/plan").json()["trip"]["start_date"]
+    assert [b["ExperienceDate"] for b in _experiences()] == [start]  # the old one is cancelled
+    out = _run(api, _change(_say(api, "Zenith wants to cancel the whole offsite. What do we get back?")))
+    assert out["status"] == "done" and not out["needs_attention"], out
+    assert not _experiences()
+
+
+def test_an_experience_can_be_added_while_choosing_a_new_date(api):
+    _book(api)
+    _say(api, ASK)
+    opts = api.get(f"/views/trips/{ZENITH}/moves").json()["options"]
+    o = next(o for o in opts if any("dinner" in e["name"].lower() for e in o["things_to_do"]))
+    dinner = next(e for e in o["things_to_do"] if "dinner" in e["name"].lower())
+    r = _say(api, f"Go with option {o['n']} and add the group dinner")
+    assert "dinner added" in r["reply"], r["reply"]
+    assert "spice" in _say(api, f"Go with option {o['n']} and add the spice farm")["reply"]  # not offered on day one
+    r = _say(api, f"Go with option {o['n']} and add the group dinner")
+    out = _run(api, _change(r))
+    assert out["status"] == "done" and not out["needs_attention"], out
+    plan = api.get(f"/views/trips/{ZENITH}/plan").json()
+    assert plan["experiences"][0]["amount_paise"] == plan["quote"]["total_paise"] - o["total_paise"]
+    assert abs(plan["experiences"][0]["amount_paise"] - dinner["per_head_paise"] * 28) < 28 * 100
+
+
+def test_a_full_experience_books_nothing(api):
+    _book(api)
+    d = _diff(api, _say(api, "Add the sunset cruise"))
+    before = api.get(f"/views/trips/{ZENITH}/plan").json()["quote"]
+    # Another group takes the places between the proposal and the approval.
+    STATE.experience_bookings["EXB1"] = {"BookingId": "EXB1", "ClientReferenceId": "another-group",
+                                         "ExperienceCode": "GOI-CRUISE", "ExperienceDate": "2027-01-14",
+                                         "PaxCount": 60, "BookingStatus": "Confirmed"}
+    out = _run(api, d["change_id"])
+    assert out["status"] != "done", out
+    after = api.get(f"/views/trips/{ZENITH}/plan").json()
+    assert after["quote"]["id"] == before["id"] and not after["experiences"]

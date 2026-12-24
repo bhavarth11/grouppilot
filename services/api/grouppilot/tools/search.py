@@ -5,12 +5,14 @@ from __future__ import annotations
 
 import math
 from datetime import date, datetime, time
+from datetime import date as Date
 from typing import Any
 
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from ..adapters.tbo import get_tbo
-from ..contracts.quote import FlightOption, HotelOption, SupplierRef, TransferOption
+from ..contracts.quote import ExperienceOption, FlightOption, HotelOption, SupplierRef, TransferOption
 from ..contracts.tools import SearchFlightsIn, SearchHotelsIn, SearchTransfersIn
 from ..core import models as m
 from .registry import ToolContext, ToolResult, tool
@@ -19,7 +21,7 @@ MAX_PNR = 9
 
 
 def _next_option_id(s: Session, trip_id: str, prefix: str) -> str:
-    n = s.query(m.SearchOption).filter_by(trip_id=trip_id, product={"F": "air", "H": "hotel", "T": "transfer"}[prefix]).count()
+    n = s.query(m.SearchOption).filter_by(trip_id=trip_id, product={"F": "air", "H": "hotel", "T": "transfer", "E": "experience"}[prefix]).count()
     return f"{prefix}{n + 1}"
 
 
@@ -157,3 +159,38 @@ def get_option(s: Session, trip_id: str, option_id: str) -> m.SearchOption:
 
 def parse_day(x: str | date) -> date:
     return x if isinstance(x, date) else date.fromisoformat(x)
+
+
+class SearchExperiencesIn(BaseModel):
+    trip_id: str
+    city_code: str = Field(description="Destination city code, e.g. GOA-IN")
+    date: Date
+    pax: int = Field(ge=1)
+
+
+@tool("search_experiences", "Search things to do in the destination city on a date for the whole group: a boat trip, "
+      "a group dinner. Only returns experiences with room for everyone. Each has an option_id.", "read",
+      SearchExperiencesIn)
+def search_experiences(ctx: ToolContext, args: SearchExperiencesIn) -> ToolResult:
+    resp = get_tbo().experience_search(args.city_code, args.date, args.pax)
+    # On the day everyone arrives, only what starts after the time they must be there by.
+    trip = ctx.session.get(m.Trip, args.trip_id)
+    arrive_by = str((trip.data if trip else {}).get("must_arrive_by") or "")
+    first_day = trip is not None and str(trip.data.get("start_date"))[:10] == args.date.isoformat()
+    after = arrive_by[11:16] if first_day else ""
+    options: list[ExperienceOption] = []
+    for r in resp.get("ExperienceResult") or []:
+        if r["StartsAt"] < after:
+            continue
+        opt = ExperienceOption(
+            option_id=_next_option_id(ctx.session, args.trip_id, "E"), name=r["Name"], service_date=args.date,
+            starts=r["StartsAt"], hours=r["Hours"], pax=args.pax, total_paise=_paise(r["Price"]["TotalFare"]),
+            per_pax_paise=_paise(r["Price"]["PerPerson"]), cancellation=r.get("CancellationPolicy", ""),
+            ref=SupplierRef(raw={"experience_code": r["ExperienceCode"]}))
+        _save(ctx.session, args.trip_id, "experience", opt)
+        options.append(opt)
+    compact = [{"option_id": o.option_id, "name": o.name, "starts": o.starts, "code": o.ref.raw["experience_code"],
+                "per_person_inr": o.per_pax_paise // 100, "total_inr": o.total_paise // 100} for o in options]
+    return ToolResult({"city": args.city_code, "date": args.date.isoformat(), "pax": args.pax, "options": compact},
+                      f"Searched things to do in {args.city_code} on {args.date:%d %b} for {args.pax}: "
+                      f"{len(options)} options")

@@ -181,9 +181,10 @@ def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     card = _trip_card(s, trip)
     quote = _latest_quote(s, trip_id)
     considered = {p: s.query(m.SearchOption).filter_by(trip_id=trip_id, product=p).count()
-                  for p in ("air", "hotel", "transfer")}
+                  for p in ("air", "hotel", "transfer", "experience")}
     if quote is None:
-        return {"trip": card, "quote": None, "groups": [], "hotels": [], "transfers": [], "considered": considered}
+        return {"trip": card, "quote": None, "groups": [], "hotels": [], "transfers": [], "experiences": [],
+                "considered": considered}
 
     travellers = {t.id: t for t in s.query(m.Traveller).filter_by(trip_id=trip_id)}
     dest = trip.data.get("destination")
@@ -191,6 +192,7 @@ def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     per_pnr = get_policy().max_pax_per_pnr
     hotels: dict[str, dict[str, Any]] = {}
     transfers: dict[str, dict[str, Any]] = {}
+    experiences: dict[str, dict[str, Any]] = {}
     for line in quote.data.get("lines", []):
         o = _opt(s, trip_id, line["option_id"])
         n = len(line.get("travellers") or [])
@@ -216,10 +218,11 @@ def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
                 h["topup_paise"] += amount
             else:
                 h["travellers"] += n
-        elif line["product"] == "transfer":
-            key = o.get("option_id", line["option_id"])
-            t = transfers.setdefault(key, {**o, "amount_paise": 0})
+        else:
+            into = transfers if line["product"] == "transfer" else experiences
+            t = into.setdefault(o.get("option_id", line["option_id"]), {**o, "amount_paise": 0, "travellers": 0})
             t["amount_paise"] += amount
+            t["travellers"] += n
     out_groups = []
     for g in sorted(groups.values(), key=lambda x: -len(x["travellers"])):
         g["count"] = len(g.pop("travellers"))
@@ -232,6 +235,7 @@ def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
         "groups": out_groups,
         "hotels": list(hotels.values()),
         "transfers": sorted(transfers.values(), key=lambda x: str(x.get("service_date"))),
+        "experiences": sorted(experiences.values(), key=lambda x: (str(x.get("service_date")), str(x.get("starts")))),
         "considered": considered,
     }
 

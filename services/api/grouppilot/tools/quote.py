@@ -104,7 +104,7 @@ def build(s: Session, args: BuildQuoteIn) -> tuple[Quote, dict[str, Any]]:
         if product == "air":
             key = "air:out" if opt["destination"] == trip["destination"] else (
                 "air:return" if opt["origin"] == trip["destination"] else "air:other")
-        twice = [t.data["full_name"] for t in people if t.id in covered[key]] if product != "transfer" else []
+        twice = [t.data["full_name"] for t in people if t.id in covered[key]] if product not in ("transfer", "experience") else []
         if twice:
             warnings.append(f"{item.option_id}: {len(twice)} travellers already have this {key.replace(':', ' ')} "
                             f"line ({', '.join(twice[:3])}{'…' if len(twice) > 3 else ''}).")
@@ -147,6 +147,10 @@ def build(s: Session, args: BuildQuoteIn) -> tuple[Quote, dict[str, Any]]:
                                 f"group desk as a request, and the quote holds until they confirm.")
             if not refundable:
                 warnings.append(f"{item.option_id} at {opt['hotel_name']} is non-refundable.")
+        elif product == "experience":
+            shares = [int(opt["per_pax_paise"])] * len(people)
+            desc = f'{opt["name"]} on {datetime.fromisoformat(opt["service_date"]):%d %b}, {opt["starts"]}'
+            refundable, cancel_by = True, None
         else:
             riders = [t for t in people if t.data.get("pax_type") != "infant"] or people
             equal = _split(int(opt["total_paise"]), len(riders))

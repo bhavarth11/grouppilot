@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from fastapi import FastAPI
 
-from . import air, hotel, sim, transfer
+from . import air, experience, hotel, sim, transfer
 
 app = FastAPI(
     title="Mock TBO",
@@ -14,6 +14,7 @@ app = FastAPI(
 app.include_router(air.router, tags=["air"])
 app.include_router(hotel.router, tags=["hotel"])
 app.include_router(transfer.router, tags=["transfer"])
+app.include_router(experience.router, tags=["experience"])
 app.include_router(sim.router)
 
 

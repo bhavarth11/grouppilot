@@ -67,6 +67,7 @@ def bookings() -> dict[str, Any]:
         "air": [air.itinerary(b) for b in STATE.bookings.values()],
         "hotel": list(STATE.hotel_bookings.values()),
         "transfer": list(STATE.transfer_bookings.values()),
+        "experience": list(STATE.experience_bookings.values()),
         "change_requests": list(STATE.change_requests.values()),
     }
 

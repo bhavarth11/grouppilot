@@ -1,4 +1,119 @@
 {
+  "ExperienceOption": {
+    "$defs": {
+      "SupplierRef": {
+        "description": "Everything needed to re-price or book this option at TBO later.",
+        "properties": {
+          "booking_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Booking Code"
+          },
+          "raw": {
+            "additionalProperties": true,
+            "title": "Raw",
+            "type": "object"
+          },
+          "result_index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Result Index"
+          },
+          "supplier": {
+            "const": "tbo",
+            "default": "tbo",
+            "title": "Supplier",
+            "type": "string"
+          },
+          "trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Trace Id"
+          }
+        },
+        "title": "SupplierRef",
+        "type": "object"
+      }
+    },
+    "properties": {
+      "cancellation": {
+        "title": "Cancellation",
+        "type": "string"
+      },
+      "hours": {
+        "title": "Hours",
+        "type": "number"
+      },
+      "name": {
+        "title": "Name",
+        "type": "string"
+      },
+      "option_id": {
+        "title": "Option Id",
+        "type": "string"
+      },
+      "pax": {
+        "title": "Pax",
+        "type": "integer"
+      },
+      "per_pax_paise": {
+        "title": "Per Pax Paise",
+        "type": "integer"
+      },
+      "ref": {
+        "$ref": "#/$defs/SupplierRef"
+      },
+      "service_date": {
+        "format": "date",
+        "title": "Service Date",
+        "type": "string"
+      },
+      "starts": {
+        "description": "HH:MM",
+        "title": "Starts",
+        "type": "string"
+      },
+      "total_paise": {
+        "title": "Total Paise",
+        "type": "integer"
+      }
+    },
+    "required": [
+      "option_id",
+      "name",
+      "service_date",
+      "starts",
+      "hours",
+      "pax",
+      "total_paise",
+      "per_pax_paise",
+      "cancellation",
+      "ref"
+    ],
+    "title": "ExperienceOption",
+    "type": "object"
+  },
   "FlightOption": {
     "$defs": {
       "SupplierRef": {
@@ -403,7 +518,8 @@
             "enum": [
               "air",
               "hotel",
-              "transfer"
+              "transfer",
+              "experience"
             ],
             "title": "Product",
             "type": "string"
@@ -556,7 +672,8 @@
         "enum": [
           "air",
           "hotel",
-          "transfer"
+          "transfer",
+          "experience"
         ],
         "title": "Product",
         "type": "string"

@@ -238,6 +238,32 @@
     "name": "propose_drop_travellers"
   },
   {
+    "description": "Propose adding experiences (a boat trip, a group dinner) for everyone on a booked trip. Shows who pays what and the new per-head price. Nothing is booked until the agent approves it in GroupPilot.",
+    "input_schema": {
+      "properties": {
+        "option_ids": {
+          "description": "option_ids from search_experiences",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Option Ids",
+          "type": "array"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "option_ids"
+      ],
+      "type": "object"
+    },
+    "name": "propose_experience"
+  },
+  {
     "description": "Propose correcting a traveller's name on a booked trip: asks the airline to reissue each of their tickets (the airline decides, and sets any fee) and corrects our record. Nothing is sent until the agent approves it in GroupPilot.",
     "input_schema": {
       "properties": {
@@ -300,6 +326,14 @@
     "description": "Propose moving the booked trip to one compared option: books the new flights, hotel and transfers first, then cancels the old bookings with TBO, then moves the trip's dates. Shows each payer's refund, new charges and the cancellation charges. Nothing changes until the agent approves it in GroupPilot.",
     "input_schema": {
       "properties": {
+        "add_experiences": {
+          "description": "Optional: option_ids from that option's things_to_do to book for everyone",
+          "items": {
+            "type": "string"
+          },
+          "title": "Add Experiences",
+          "type": "array"
+        },
         "quote_id": {
           "description": "The option's quote_id from compare_trip_moves",
           "title": "Quote Id",
@@ -439,6 +473,40 @@
       "type": "object"
     },
     "name": "revise_quote"
+  },
+  {
+    "description": "Search things to do in the destination city on a date for the whole group: a boat trip, a group dinner. Only returns experiences with room for everyone. Each has an option_id.",
+    "input_schema": {
+      "properties": {
+        "city_code": {
+          "description": "Destination city code, e.g. GOA-IN",
+          "title": "City Code",
+          "type": "string"
+        },
+        "date": {
+          "format": "date",
+          "title": "Date",
+          "type": "string"
+        },
+        "pax": {
+          "minimum": 1,
+          "title": "Pax",
+          "type": "integer"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "city_code",
+        "date",
+        "pax"
+      ],
+      "type": "object"
+    },
+    "name": "search_experiences"
   },
   {
     "description": "Search TBO for flights on one route and date for a number of travellers. Groups larger than 9 are fine: TBO seats at most 9 per booking, so GroupPilot prices per traveller and splits into PNRs of at most 9 later. Returns options with an option_id to use in build_quote.",

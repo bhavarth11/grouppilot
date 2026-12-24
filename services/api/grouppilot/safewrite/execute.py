@@ -488,6 +488,50 @@ def _transfer_cancel(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
     return {"cancelled": step.result["supplier_id"], "charge_paise": charge}
 
 
+def _experience_booked(ctx: Ctx, op: Op, data: dict[str, Any], ref: str) -> dict[str, Any]:
+    bid = f"bk_{data['BookingId']}"
+    if ctx.s.get(m.Booking, bid) is None:
+        ctx.s.add(m.Booking(id=bid, trip_id=ctx.diff.trip_id, change_id=ctx.diff.change_id, product="experience",
+                            status="confirmed", amount_paise=_paise(data["TotalFare"]),
+                            data={"supplier_id": data["BookingId"], "reference": ref, "name": data["Name"],
+                                  "option_id": op.params["option_id"], "code": data["ExperienceCode"],
+                                  "people": op.params["travellers"]}))
+    return {"supplier_id": data["BookingId"], "booking_id": bid, "amount_paise": _paise(data["TotalFare"]),
+            "reference": ref}
+
+
+def _experience_book(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    opt, ref, n = ctx.option(op.params["option_id"]), reference_for(step), len(op.params["travellers"])
+    ctx.save(step, reference=ref)
+    data = call(get_tbo().experience_book, opt["ref"]["raw"]["experience_code"],
+                date.fromisoformat(str(opt["service_date"])[:10]), n, ref, opt["per_pax_paise"] * n / 100)
+    return _experience_booked(ctx, op, data, ref)
+
+
+def _experience_lookup(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any] | None:
+    ref = (step.result or {}).get("reference")
+    det = ((call(get_tbo().experience_booking_detail, ref) if ref else None) or {}).get("BookingDetail") or {}
+    return _experience_booked(ctx, op, det, ref) if det.get("BookingStatus") == "Confirmed" else None
+
+
+def _experience_undo(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    data = call(get_tbo().experience_cancel, step.result["supplier_id"])
+    b = ctx.s.get(m.Booking, step.result["booking_id"])
+    if b:
+        b.status = "cancelled"
+    return {"cancelled": step.result["supplier_id"], "charge_paise": _paise(data.get("CancellationCharge") or 0)}
+
+
+def _experience_cancel_booking(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    return _cancel_booking(ctx, op, "experience", get_tbo().experience_cancel, op.params["supplier_id"])
+
+
+def _experience_cancel_lookup(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any] | None:
+    b = ctx.s.get(m.Booking, op.params["booking_id"])
+    d = call(get_tbo().experience_booking_detail, b.data.get("reference")) if b else None
+    return _cancelled_lookup(ctx, op, "experience", d, op.params["supplier_id"])
+
+
 def _cancel_booking(ctx: Ctx, op: Op, kind: str, fn: Callable[[str], dict[str, Any]], ref: str) -> dict[str, Any]:
     """Cancel a booking made by an earlier change (moving the trip). TBO charges by the policy in force today."""
     data = call(fn, ref)
@@ -631,6 +675,8 @@ HANDLERS: dict[str, Handler] = {
     "air.change_request": Handler(_air_change_request),
     "hotel.cancel": Handler(_hotel_cancel_booking, _hotel_cancel_lookup),
     "transfer.cancel": Handler(_transfer_cancel_booking, _transfer_cancel_lookup),
+    "experience.book": Handler(_experience_book, _experience_lookup, _experience_undo),
+    "experience.cancel": Handler(_experience_cancel_booking, _experience_cancel_lookup),
     "trip.reschedule": Handler(_trip_reschedule),
     "trip.update": Handler(_trip_update),
     "transfer.book": Handler(_transfer_book, _transfer_lookup, _transfer_cancel),
@@ -638,7 +684,7 @@ HANDLERS: dict[str, Handler] = {
     "ledger.post": Handler(_ledger),
     "notify": Handler(_notify),
 }
-LET_GO = {"air.change_request", "hotel.cancel", "transfer.cancel"}  # cancelling what an earlier change booked
+LET_GO = {"air.change_request", "hotel.cancel", "transfer.cancel", "experience.cancel"}  # cancelling what an earlier change booked
 LET_GO_KINDS = {"move_trip", "remove_traveller", "cancel_trip"}
 READ_ONLY = {"hotel.prebook", "air.farequote", "ledger.post", "notify"}  # safe to simply call again
 

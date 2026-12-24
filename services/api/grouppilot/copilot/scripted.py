@@ -28,6 +28,10 @@ DROP_OUT = re.compile(r"\b(?:dropp?(?:ed|ing)? out|drop out|not coming|can'?t (?
                       r"|won'?t (?:come|join|make it|be (?:coming|joining))|pulled out|remove|take off)\b", re.I)
 NEW_NAME = re.compile(r"\b(?:should (?:be|say)|is (?:actually|really)|says|to|spelt|spelled)\s+"
                       r"((?:[A-Z]\.|[A-Z][\w'-]+)(?:\s+(?:[A-Z]\.|[A-Z][\w'-]+))+)")
+TODO_WORDS = {"cruise": "cruise", "boat": "boat", "dinner": "dinner", "shack": "dinner", "spice": "spice",
+              "farm": "spice", "folk": "folk", "dance": "folk"}
+TODO_ASK = re.compile(r"\b(?:things to do|experiences?|activit(?:y|ies)|sightseeing|cruise|boat|dinner|spice farm|"
+                      r"folk dance)\b", re.I)
 NAME_WORDS = re.compile(r"\b(?:name|spelt|spelled|spelling|typo|passport|aadhaar|ID)\b", re.I)
 SINGLE_ROOM = re.compile(r"\bsingle[- ]room\b.*?\bfor ([a-z]+)", re.I)
 CITIES = {"delhi": "DEL", "new delhi": "DEL", "mumbai": "BOM", "bombay": "BOM", "bengaluru": "BLR",
@@ -358,8 +362,20 @@ def move_trip(ctx: registry.ToolContext, on_step: Any) -> str:
         lines.append(f"Option {o['n']}: {_dates(*o['dates'].split(' to '))} at {where}. New total "
                      f"{inr(o['new_total_inr'] * 100)}, {_signed(o['price_diff_inr'])} than today. Extra to pay "
                      f"{inr(o['extra_inr'] * 100)} with the charges. {head}. {land}")
-    lines += ["", "Say \"go with option 2\" (or any number) and I'll put it up for your approval. Nothing is "
-                  "cancelled or booked until you approve."]
+        if o["experiences_lost"]:
+            lines[-1] += f" No room that day for: {', '.join(o['experiences_lost'])}, so it isn't in this price."
+    extras: dict[str, dict[str, Any]] = {}
+    for o in r["options"]:
+        for e in o["things_to_do"]:
+            if not e["included"]:
+                extras.setdefault(e["name"], {**e, "on": []})["on"].append(str(o["n"]))
+    if extras:
+        lines += ["", "To add on day one: " + "; ".join(
+            f"{e['name']}, {inr(e['per_head_inr'] * 100)} a head "
+            + ("(any option)" if len(e["on"]) == len(r["options"]) else f"(option {' or '.join(e['on'])})")
+            for e in extras.values()) + "."]
+    lines += ["", "Say \"go with option 2\" (or any number, and anything to add) and I'll put it up for your approval. "
+                  "Nothing is cancelled or booked until you approve."]
     return "\n".join(lines)
 
 
@@ -368,20 +384,30 @@ def _trip_brief(ctx: registry.ToolContext) -> str | None:
     return str(trip.data.get("brief") or "") if trip else None
 
 
-def pick_move(ctx: registry.ToolContext, on_step: Any, n: int) -> str:
+def pick_move(ctx: registry.ToolContext, on_step: Any, n: int, text: str = "") -> str:
     q = _move_options(ctx).get(n)
     if q is None:
         return f"I don't have an option {n}. Ask me to compare the options again."
-    r = _call(ctx, on_step, "propose_trip_move", trip_id=ctx.trip_id, quote_id=q.id).data
+    found = q.data["plan_change"].get("things_to_do") or []
+    wanted = _wanted(text, found)
+    add = [e for e in wanted if not e["included"]]
+    asked = {TODO_WORDS[w] for w in re.findall(r"[a-z]+", text.lower()) if w in TODO_WORDS}
+    full = sorted(k for k in asked if not any(k in e["name"].lower() for e in wanted))
+    r = _call(ctx, on_step, "propose_trip_move", trip_id=ctx.trip_id, quote_id=q.id,
+              add_experiences=[e["option_id"] for e in add]).data
     pc = q.data["plan_change"]
     net = r["net_inr"]
     trip = ctx.session.get(m.Trip, ctx.trip_id)
     payer = ctx.session.get(m.Payer, trip.data.get("sponsor_payer_id") or "") if trip else None
     sponsor = (payer.data.get("name") if payer else None) or "the sponsor"
     return "\n".join([
-        f"Option {n} is ready for your approval: {_dates(pc['start'], pc['end'])} at {pc['hotel']}.", "",
+        f"Option {n} is ready for your approval: {_dates(pc['start'], pc['end'])} at {pc['hotel']}"
+        + (f", with the {' and the '.join(e['name'][0].lower() + e['name'][1:] for e in add)} added." if add else ".")
+        + (f" There's no room for the {' or the '.join(full)} that day, so I left it out." if full else ""), "",
         f"Net to pay: {inr(net * 100) if net >= 0 else '-' + inr(-net * 100)}, including "
-        f"{inr(r['cancellation_inr'] * 100)} in cancellation charges, which {sponsor} carries as the payer who "
+        f"{inr(r['cancellation_inr'] * 100)} in cancellation charges"
+        + (f" and {inr(sum(e['total_paise'] for e in add))} to add {'that' if len(add) == 1 else 'those'}. {sponsor} "
+           "carries the charges as the payer who " if add else f", which {sponsor} carries as the payer who ") +
         "asked for the change. Everyone else is refunded what they paid and charged their share of the new trip.", "",
         "Order: the new flights, hotel and transfers are booked first. The old bookings are cancelled only after that, "
         "so if the new trip can't be booked, the original stays in place. TBO can't amend a booking, so this is "
@@ -400,12 +426,13 @@ def _named(ctx: registry.ToolContext, text: str) -> list[m.Traveller]:
 def cancel_trip(ctx: registry.ToolContext, on_step: Any) -> str:
     r = _call(ctx, on_step, "propose_calling_off_trip", trip_id=ctx.trip_id).data
     by = r["charges_by_product_inr"]
-    word = {"air": "flights", "hotel": "hotel", "transfer": "transfers"}
+    word = {"air": "flights", "hotel": "hotel", "transfer": "transfers", "experience": "things to do"}
     costs = [f"{word[k]} {inr(v * 100)}" for k, v in by.items() if v]
     free = [word[k] for k, v in by.items() if not v]
     line = f"Cancelling today costs {inr(r['cancellation_inr'] * 100)}"
     line += f" ({', '.join(costs)})" if costs else ""
-    line += f". The {' and '.join(free)} can still be cancelled free." if free else "."
+    listed = " and ".join(filter(None, [", ".join(free[:-1]), *free[-1:]]))
+    line += f". The {listed} can still be cancelled free." if free else "."
     return "\n".join([
         f"If the trip is cancelled today, {inr(-r['net_inr'] * 100)} comes back out of {inr(r['paid_inr'] * 100)} paid.",
         "", line, "",
@@ -440,6 +467,37 @@ def fix_name(ctx: registry.ToolContext, on_step: Any, who: m.Traveller, new_name
         "The ticket stays valid in the old name until then. It's ready for your approval."])
 
 
+def _wanted(text: str, found: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The experiences a message names, by a word like cruise or dinner."""
+    keys = {TODO_WORDS[w] for w in re.findall(r"[a-z]+", text.lower()) if w in TODO_WORDS}
+    return [e for e in found if any(k in e["name"].lower() for k in keys)]
+
+
+def experiences(ctx: registry.ToolContext, on_step: Any, text: str) -> str:
+    from ..safewrite.replan import with_markup
+
+    trip = _call(ctx, on_step, "get_trip", trip_id=ctx.trip_id).data
+    day = date.fromisoformat(trip["start_date"])
+    found = _call(ctx, on_step, "search_experiences", trip_id=ctx.trip_id, city_code=trip["destination_city_code"],
+                  date=trip["start_date"], pax=trip["travellers"]).data["options"]
+    lines = [f"- {e['name']}, {e['starts']}: {inr(with_markup(e['per_person_inr'] * 100))} a head" for e in found]
+    picks = _wanted(text, found)
+    if not picks:
+        asked = any(w in TODO_WORDS for w in re.findall(r"[a-z]+", text.lower()))
+        head = (f"That one has no room for {trip['travellers']} on {day:%d %b}. These do:" if asked and found
+                else f"On {day:%d %b}, these have room for all {trip['travellers']}:")
+        return "\n".join([head, "", *lines, "", 'Say "add the" and its name, and I\'ll put it up for your approval.']
+                         if found else [f"Nothing has room for {trip['travellers']} on {day:%d %b}."])
+    r = _call(ctx, on_step, "propose_experience", trip_id=ctx.trip_id, option_ids=[e["option_id"] for e in picks]).data
+    budget = _budget_per_head(trip.get("brief"))
+    over = f", against the {inr(budget * 100)} budget" if budget else ""
+    return "\n".join([
+        f"I've lined up {r['adding']} for all {trip['travellers']}: {inr(r['total_charge_inr'] * 100)}, "
+        f"{inr(r['per_head_inr'] * 100)} a head.", "",
+        f"That takes the trip to {inr(r['new_per_head_inr'] * 100)} a head{over}. The same people pay as for the rest "
+        "of the trip.", "", "It's ready for your approval. Nothing is booked until you approve."])
+
+
 def after_booking(ctx: registry.ToolContext, on_step: Any, text: str) -> str | None:
     """Everyday changes to a booked trip: a wrong name, people dropping out, the whole trip off."""
     if not _booked(ctx):
@@ -452,6 +510,8 @@ def after_booking(ctx: registry.ToolContext, on_step: Any, text: str) -> str | N
         return drop_out(ctx, on_step, people)
     if CANCEL_TRIP.search(text) and not FLIGHT_NO.search(text.upper()):
         return cancel_trip(ctx, on_step)
+    if TODO_ASK.search(text) and not PICK_OPTION.search(text) and not MOVE_TRIP.search(text):
+        return experiences(ctx, on_step, text)
     if DROP_OUT.search(text) and not MOVE_TRIP.search(text):
         return "Who's dropping out? Tell me their full names, as on the traveller list."
     return None
@@ -465,7 +525,7 @@ def run(s: Session, trip_id: str, user_text: str, on_step: Any) -> str:
         if DISRUPTED.search(user_text) or (FLIGHT_NO.search(user_text.upper()) and _open_rebooking(ctx)):
             return disruption(ctx, on_step, user_text)
         if (pk := PICK_OPTION.search(user_text)) and _move_options(ctx):
-            return pick_move(ctx, on_step, int(pk.group(1) or pk.group(2)))
+            return pick_move(ctx, on_step, int(pk.group(1) or pk.group(2)), user_text)
         if MOVE_TRIP.search(user_text) and not MOVE_GROUP.search(user_text.strip()) and _booked(ctx):
             return move_trip(ctx, on_step)
         if BOOK_WORDS.search(user_text):
