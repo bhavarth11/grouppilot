@@ -50,7 +50,7 @@ def get_quote(quote_id: str, s: Session = Depends(get_session)) -> dict[str, Any
 
 @router.get("/trips/{trip_id}/quote")
 def latest_quote(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any] | None:
-    q = (s.query(m.Quote).filter(m.Quote.trip_id == trip_id, m.Quote.status != "superseded")
+    q = (s.query(m.Quote).filter(m.Quote.trip_id == trip_id, m.Quote.status.notin_(("superseded", "option")))
          .order_by(m.Quote.created_at.desc(), m.Quote.id.desc()).first())
     return q.data if q else None
 

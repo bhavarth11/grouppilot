@@ -2,11 +2,12 @@
 // (data-tour="…"), says what to notice, and can do the step for you. Nothing here is faked: "Do it for me" sends
 // the same message or presses the same button a person would, and the step ends when the app says it happened.
 
-import { api } from "@/lib/api";
+import { api, type Plan } from "@/lib/api";
 import { emit } from "@/lib/bus";
 
 export const ZENITH = "trp_zenith_goa";
 export const UDAIPUR = "trp_udaipur_wedding";
+export const MOVE_ASK = "Zenith's CEO can't make the 14th. Can we push the offsite by a week? What does each option cost?";
 
 export type TourStep = {
   id: string;
@@ -72,14 +73,6 @@ export const STEPS: TourStep[] = [
     target: "plan-summary",
   },
   {
-    id: "payers",
-    chapter: "Who pays",
-    title: "Who pays what, split for you",
-    body: "Zenith pays flights, twin rooms and transfers. The two spouses pay their own share, so their households get their own bill and their own guest link to pay from.",
-    route: `/trips/${ZENITH}`,
-    target: "payers",
-  },
-  {
     id: "book",
     chapter: "Propose",
     title: "Say “book it”. Nothing is booked yet.",
@@ -126,50 +119,84 @@ export const STEPS: TourStep[] = [
     target: "exec-timeline",
   },
   {
-    id: "disrupt",
-    chapter: "Disruption",
-    title: "Weeks later, IndiGo cancels 6E 2134",
-    body: "The Delhi group's flight is gone. The copilot finds it on TBO, picks the best flight that still lands before kickoff, keeps the hotel, and works out each payer's refund.",
+    id: "plans-changed",
+    chapter: "Plans change",
+    title: "Weeks later, the client's plans change",
+    body: "Zenith's HR writes: the CEO can't make the 14th. Can the offsite move a week, and what does each option cost? Changes like this are the everyday work after a group trip is booked.",
     route: `/trips/${ZENITH}`,
     target: "copilot",
     onEnter: () => emit("cmd:close-review"),
-    doLabel: "Cancel the flight",
-    doIt: async () => {
-      await api("/demo/cancel-flight", { method: "POST", body: JSON.stringify({ airline: "6E", number: "2134", date: "2027-01-14" }) });
-      emit("flight-cancelled");
-      emit("cmd:send", "IndiGo cancelled 6E 2134. What do we do?");
-    },
-    waitFor: "change-proposed",
+    doLabel: "Ask the copilot",
+    doIt: () => emit("cmd:send", MOVE_ASK),
+    waitFor: "moves-ready",
   },
   {
-    id: "rebook",
-    chapter: "Rebook",
-    title: "One more approval, and they're rebooked",
-    body: "Refunds for the cancelled tickets, new fares for the new flight, hotel nights kept. Same review, same approval, same safety.",
+    id: "letting-go",
+    chapter: "Plans change",
+    title: "First: what does letting go cost?",
+    body: "The copilot asked TBO what cancelling each booking costs today. The airline fare rules charge per ticket; the hotel and transfers are still inside their free-cancellation window.",
+    behind: "Flights come from TBO's GetCancellationCharges for every PNR. The hotel charge is read from the cancellation policy it was sold with. Nothing has been cancelled.",
+    route: `/trips/${ZENITH}`,
+    target: "move-cost",
+  },
+  {
+    id: "compare",
+    chapter: "Plans change",
+    title: "Three options, side by side",
+    body: "Each option shows the new price, the difference from what was paid, the cancellation charges, the extra to pay, and the per-head cost against the ₹32,000 budget. Every price comes from a TBO search for the new dates.",
+    behind: "One option keeps the same hotel a week later, one swaps to a hotel with meeting rooms, and one moves two weeks. The options are set in the agency's policy file.",
+    route: `/trips/${ZENITH}`,
+    target: "move-options",
+  },
+  {
+    id: "pick",
+    chapter: "Plans change",
+    title: "Pick one. Nothing changes yet.",
+    body: "Choosing an option turns it into one change for Farah to approve: book the new trip, cancel the old bookings, refund each payer, and charge the cancellation fees to Zenith.",
+    route: `/trips/${ZENITH}`,
+    target: "move-pick",
+    doLabel: "Choose the cheapest",
+    doIt: () => document.querySelector<HTMLButtonElement>('[data-tour="move-pick"]')?.click(),
+    waitFor: "change-proposed",
+    clickHint: "Click the highlighted option.",
+  },
+  {
+    id: "move-review",
+    chapter: "Plans change",
+    title: "New trip first, old bookings last",
+    body: "TBO can't amend a booking, so a move is cancel and rebook. The old bookings are cancelled only after all the new flights, rooms and transfers are booked. If the new trip can't be booked, the original stays in place.",
     route: `/trips/${ZENITH}`,
     target: "review-button",
-    doLabel: "Review the rebooking",
+    doLabel: "Open the review",
     doIt: () => emit("cmd:open-review"),
     waitFor: "review-open",
   },
   {
-    id: "rebook-approve",
-    chapter: "Rebook",
-    title: "Refund first, then the new tickets",
-    body: "The airline refund and the new fares are one change with one total. Approve it and the Delhi group is on QP 1402, landing 13:20, before the 2 pm cut-off.",
-    behind: "Fewer steps can be undone here: refunds and tickets are final, so GroupPilot re-checks the new fare first and runs the final steps last.",
+    id: "move-approve",
+    chapter: "Plans change",
+    title: "One approval moves 28 people",
+    body: "Refunds to every payer, new charges under the same payer rules, and the cancellation charges on Zenith, who asked for the change. Farah approves once.",
+    behind: "Old tickets go to the airline as change requests and show as pending until the airline works them, exactly as TBO does it.",
     route: `/trips/${ZENITH}`,
     target: "approve-button",
-    doLabel: "Approve the rebooking",
+    doLabel: "Approve the change",
     doIt: () => emit("cmd:approve"),
     waitFor: "executed",
-    clickHint: "Click “Approve and book”.",
+    clickHint: "Click “Approve the change”.",
+  },
+  {
+    id: "moved",
+    chapter: "Moved",
+    title: "Moved, step by step, on the record",
+    body: "New tickets issued, new rooms booked, old bookings cancelled, and the trip's dates moved. Every step ran against TBO in order and is in the audit log.",
+    route: `/trips/${ZENITH}`,
+    target: "exec-timeline",
   },
   {
     id: "end",
     chapter: "Done",
     title: "That's GroupPilot",
-    body: "A brief in, a defensible quote out, one approval to book 28 people safely, and a copilot that handles the disruption. Try the what-ifs, or explore on your own.",
+    body: "A brief in, a defensible quote out, one approval to book 28 people safely, and the copilot handles what changes after booking. Try the what-ifs, such as an airline cancelling a flight, or explore on your own.",
     route: `/trips/${ZENITH}`,
     target: "whatifs",
     onEnter: () => emit("cmd:close-review"),
@@ -201,9 +228,16 @@ export const WHAT_IFS: WhatIf[] = [
   {
     id: "disruption",
     label: "An airline cancels a booked flight",
-    detail: "Cancels IndiGo 6E 2134 on TBO. Book the Zenith trip first, then ask the copilot what to do.",
+    detail: "Cancels a booked IndiGo flight on TBO. Book the Zenith trip first, then ask the copilot what to do.",
     run: async () => {
-      await api("/demo/cancel-flight", { method: "POST", body: JSON.stringify({ airline: "6E", number: "2134", date: "2027-01-14" }) });
+      // Whichever flight is booked now: the trip may have moved to new dates in the walkthrough.
+      const plan = await api<Plan>(`/views/trips/${ZENITH}/plan`);
+      const legs = plan.groups.map((g) => g.outbound).filter((f): f is NonNullable<typeof f> => !!f);
+      const f = legs.find((x) => x.airline === "6E") ?? legs[0];
+      const body = f
+        ? { airline: f.airline, number: f.flight_number, date: f.departs_at.slice(0, 10) }
+        : { airline: "6E", number: "2134", date: "2027-01-14" };
+      await api("/demo/cancel-flight", { method: "POST", body: JSON.stringify(body) });
       emit("flight-cancelled");
       return `/disruptions`;
     },

@@ -35,6 +35,9 @@ export function ReviewDrawer({
   if (!open || !preview) return null;
   const d = preview.diff;
   const rebook = d.summary.toLowerCase().includes("rebook");
+  // A change to a booked trip refunds as well as charges, so what matters is the net.
+  const move = d.kind === "move_trip";
+  const net = rupees(d.total_charge_paise) - rupees(d.total_refund_paise);
   const firstFinal = d.ops.findIndex((o) => !o.reversible);
   const checks = [...preview.checks.map((c) => ({ ...c, kind: "check" })), ...preview.policy.map((c) => ({ ...c, kind: "policy" }))];
 
@@ -45,7 +48,7 @@ export function ReviewDrawer({
         <header className="flex items-start gap-3 border-b border-line px-6 py-4">
           <span className="mt-0.5 grid h-9 w-9 place-items-center rounded-lg bg-amber-50 text-amber-600"><FileSignature className="h-4.5 w-4.5" /></span>
           <div className="min-w-0 flex-1">
-            <div className="text-[16px] font-semibold tracking-tight">{progress ? "Booking on TBO" : rebook ? "Review the rebooking" : "Review the booking"}</div>
+            <div className="text-[16px] font-semibold tracking-tight">{progress ? (move ? "Changing the trip on TBO" : "Booking on TBO") : move ? "Review the change of plans" : rebook ? "Review the rebooking" : "Review the booking"}</div>
             <div className="mt-0.5 text-[12.5px] text-muted">
               {tidy(d.summary)} · <span className="font-mono text-[11.5px]">{d.change_id}</span>
             </div>
@@ -62,9 +65,19 @@ export function ReviewDrawer({
           ) : (
             <>
               <div className="grid grid-cols-3 gap-3">
-                <Figure label="You approve" value={inr(d.total_charge_paise)} strong />
-                <Figure label={d.total_refund_paise ? "Refunds to payers" : "Steps"} value={d.total_refund_paise ? inr(d.total_refund_paise) : String(d.ops.length)} />
-                <Figure label="Undo-able steps" value={`${d.ops.filter((o) => o.reversible).length} of ${d.ops.length}`} />
+                {move ? (
+                  <>
+                    <Figure label="Net to pay" value={inr(net)} strong />
+                    <Figure label="New trip and charges" value={inr(d.total_charge_paise)} />
+                    <Figure label="Refunds to payers" value={inr(d.total_refund_paise)} />
+                  </>
+                ) : (
+                  <>
+                    <Figure label="You approve" value={inr(d.total_charge_paise)} strong />
+                    <Figure label={d.total_refund_paise ? "Refunds to payers" : "Steps"} value={d.total_refund_paise ? inr(d.total_refund_paise) : String(d.ops.length)} />
+                    <Figure label="Undo-able steps" value={`${d.ops.filter((o) => o.reversible).length} of ${d.ops.length}`} />
+                  </>
+                )}
               </div>
 
               {(d.before.length > 0 || d.after.length > 0) && (
@@ -86,7 +99,7 @@ export function ReviewDrawer({
                 </Section>
               )}
 
-              <Section title="Order of operations" sub="Reversible steps run first. If any step fails, everything before it is undone.">
+              <Section title="Order of operations" sub={move ? "The new trip is booked first. The old bookings are cancelled only once all of it is in place." : "Reversible steps run first. If any step fails, everything before it is undone."}>
                 <ol className="space-y-1">
                   {d.ops.map((o, i) => (
                     <li key={o.seq}>
@@ -128,7 +141,7 @@ export function ReviewDrawer({
               <div className="mt-6 rounded-xl bg-slate-900 p-4 text-[12.5px] leading-relaxed text-slate-300">
                 <div className="flex items-center gap-2 font-semibold text-white"><ShieldCheck className="h-4 w-4 text-emerald-400" /> What your approval signs</div>
                 <div className="mt-1.5">
-                  Exactly these <b className="text-white">{d.ops.length} steps</b>, a total of <b className="text-white">{inr(d.total_charge_paise)}</b>, on trip version{" "}
+                  Exactly these <b className="text-white">{d.ops.length} steps</b>, a total of <b className="text-white">{inr(d.total_charge_paise)}</b>{move && <> less <b className="text-white">{inr(d.total_refund_paise)}</b> in refunds</>}, on trip version{" "}
                   <b className="text-white">{version}</b>. The signed token expires in 15 minutes. If a price moves at TBO or anyone edits the trip, it stops working and the change comes back for approval.
                 </div>
               </div>
@@ -143,7 +156,7 @@ export function ReviewDrawer({
               <Button onClick={onClose} disabled={busy}>Not now</Button>
               <Button variant="primary" size="lg" data-tour="approve-button" onClick={onApprove} disabled={busy || !preview.can_approve}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
-                Approve and book {inr(d.total_charge_paise)}
+                {move ? `Approve the change · ${inr(net)} net` : `Approve and book ${inr(d.total_charge_paise)}`}
               </Button>
             </div>
           </footer>
@@ -164,11 +177,27 @@ function Execution({ progress }: { progress: Progress }) {
   const failed = progress.steps.find((s) => s.status === "failed");
   const ok = progress.finished && progress.status === "done";
   const rolled = progress.status.includes("rolled");
+  const move = progress.kind === "move_trip";
+  const byHand = progress.steps.filter((s) => s.status === "failed");
   return (
     <div data-tour="exec-timeline">
       {ok && (
-        <Callout tone="green" icon={<CircleCheck className="h-4 w-4" />} title={`Booked. ${done} of ${progress.steps.length} steps done.`}>
-          {inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.
+        <Callout tone="green" icon={<CircleCheck className="h-4 w-4" />} title={`${move ? "Trip moved" : "Booked"}. ${done} of ${progress.steps.length} steps done.`}>
+          {move
+            ? `${inr(progress.total_refund_paise)} refunded and ${inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.`
+            : `${inr(progress.total_charge_paise)} charged to the payers below. Every call is in the audit log.`}
+        </Callout>
+      )}
+      {ok && byHand.length > 0 && (
+        <div className="mt-3">
+          <Callout tone="amber" icon={<CircleX className="h-4 w-4" />} title={`${byHand.length} old booking${byHand.length === 1 ? "" : "s"} still to cancel by hand`}>
+            TBO wouldn&apos;t cancel {byHand.map((s) => s.label.replace(/^Cancel (the )?/, "")).join("; ")}. The new trip is safe. Hold that refund until it is cancelled.
+          </Callout>
+        </div>
+      )}
+      {progress.finished && progress.status === "failed" && (
+        <Callout tone="red" icon={<CircleX className="h-4 w-4" />} title="Stopped partway: this needs you">
+          Step {failed?.seq} ({failed?.label}) failed. What could be undone was undone. Tickets already issued are kept and marked below, because undoing them costs a cancellation charge.{move ? " None of the old bookings were cancelled." : ""}
         </Callout>
       )}
       {rolled && (
@@ -213,6 +242,11 @@ function Execution({ progress }: { progress: Progress }) {
       )}
     </div>
   );
+}
+
+/** Whole rupees, still in paise, so a net shown on screen equals the difference of the two figures beside it. */
+function rupees(paise: number) {
+  return Math.round(paise / 100) * 100;
 }
 
 function summarise(ledger: Progress["ledger"]) {

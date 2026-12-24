@@ -34,7 +34,8 @@ def progress(s: Session, trip_id: str, change_id: str) -> dict[str, Any]:
                "description": li.description}
               for li in s.query(m.LineItem).filter_by(change_id=change_id).order_by(m.LineItem.id)]
     return {"change_id": change_id, "status": row.status, "finished": row.status in FINISHED,
-            "summary": row.diff.get("summary"), "total_charge_paise": row.total_charge_paise,
+            "kind": row.kind, "summary": row.diff.get("summary"), "total_charge_paise": row.total_charge_paise,
+            "total_refund_paise": row.diff.get("total_refund_paise", 0),
             "steps": out, "counts": counts, "ledger": ledger}
 
 

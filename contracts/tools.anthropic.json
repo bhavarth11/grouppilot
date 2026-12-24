@@ -59,6 +59,38 @@
     "name": "build_quote"
   },
   {
+    "description": "When a booked trip's plans change (new dates, another hotel): ask TBO what cancelling today's bookings costs, search the new dates, and compare the options side by side with cancellation charges, price difference, the extra the client pays and the new per-head price. Read only: nothing is booked or cancelled.",
+    "input_schema": {
+      "properties": {
+        "shift_days": {
+          "anyOf": [
+            {
+              "items": {
+                "type": "integer"
+              },
+              "type": "array"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Optional: only these shifts, in days later",
+          "title": "Shift Days"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id"
+      ],
+      "type": "object"
+    },
+    "name": "compare_trip_moves"
+  },
+  {
     "description": "Check the trip's booked flights with TBO and list any the airline has cancelled, with the PNR and the travellers on it. Read only.",
     "input_schema": {
       "properties": {
@@ -195,6 +227,28 @@
       "type": "object"
     },
     "name": "propose_rebooking"
+  },
+  {
+    "description": "Propose moving the booked trip to one compared option: books the new flights, hotel and transfers first, then cancels the old bookings with TBO, then moves the trip's dates. Shows each payer's refund, new charges and the cancellation charges. Nothing changes until the agent approves it in GroupPilot.",
+    "input_schema": {
+      "properties": {
+        "quote_id": {
+          "description": "The option's quote_id from compare_trip_moves",
+          "title": "Quote Id",
+          "type": "string"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "quote_id"
+      ],
+      "type": "object"
+    },
+    "name": "propose_trip_move"
   },
   {
     "description": "Change the trip's draft quote without restating it: move travellers to another option (another flight, hotel or room), add items such as a top-up, or remove options. Re-prices everything and returns the new quote with how the total, per-head price and each payer's share changed. Use this for refine requests after the first quote.",

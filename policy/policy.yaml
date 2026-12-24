@@ -37,5 +37,13 @@ disruption:
   search_next_day: true          # if the cancelled flight's day has no seats, look at the next day too
   max_options: 3                 # rebooking options shown to the agent per cancelled flight
 
+replan:
+  # When a booked trip's plans change, the options the copilot prices side by side.
+  # hotel: same = the hotel already booked; other_with_venue = another refundable hotel with a hall or meeting rooms
+  options:
+    - {shift_days: 7, hotel: same}
+    - {shift_days: 7, hotel: other_with_venue}
+    - {shift_days: 14, hotel: same}
+
 kill_switch:
   enabled: false                 # when true, no change executes; proposals and previews still work

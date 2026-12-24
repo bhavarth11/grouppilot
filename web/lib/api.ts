@@ -79,6 +79,7 @@ export type Preview = {
   diff: {
     change_id: string;
     trip_id: string;
+    kind: string;
     summary: string;
     ops: Op[];
     total_charge_paise: number;
@@ -139,8 +140,10 @@ export type Progress = {
   change_id: string;
   status: string;
   finished: boolean;
+  kind: string;
   summary: string | null;
   total_charge_paise: number;
+  total_refund_paise: number;
   steps: ExecStep[];
   counts: Record<string, number>;
   ledger: { payer_id: string; kind: string; amount_paise: number; description: string }[];
