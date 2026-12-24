@@ -14,6 +14,7 @@ const FILTERS: { id: Stage | "all"; label: string }[] = [
   { id: "approve", label: "Needs approval" },
   { id: "booked", label: "Booked" },
   { id: "disrupted", label: "Disrupted" },
+  { id: "cancelled", label: "Cancelled" },
 ];
 
 export default function TripsPage() {

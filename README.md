@@ -65,6 +65,19 @@ Then, the main story, **plans change** after booking:
 9. **Moved.** Each step runs against TBO in order. TBO has no amend call, so a move is cancel and rebook; old
    tickets go to the airline as change requests and show as pending until the airline works them.
 
+**Other everyday changes** work on the same booked trip, from the copilot's suggestions or your own words. Each asks
+TBO what it costs today and ends as one change to approve:
+
+- **People drop out.** "Pooja Shetty and Nikhil Patil have dropped out." Only their tickets are cancelled (a partial
+  change request per PNR). A smaller room booking is made before the old one is cancelled, or the rooms are kept if
+  the hotel can't sell the smaller booking or cancelling is no longer free. Nobody else's bill goes up.
+- **The client cancels everything.** Every booking is cancelled by the rules it was sold with, and each payer's refund
+  is worked out before anyone approves.
+- **A name is wrong.** Each ticket goes to the airline as a reissue request, which the airline decides and prices.
+
+If TBO refuses to cancel an old booking during one of these, the rest still goes ahead and that booking is listed for
+the agent to finish by hand.
+
 The **What if…?** menu (and **Show me** on the overview) replays the hard cases live: TBO rejecting a ticket
 halfway through (everything already booked is undone), a booking that times out after TBO took it (no
 double booking), and an airline cancelling a booked flight, where the copilot proposes a rebooking that still

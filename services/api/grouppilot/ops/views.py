@@ -56,6 +56,8 @@ def _disrupted(s: Session, trip_id: str) -> list[dict[str, Any]]:
 
 
 def _stage(trip: m.Trip, quote: m.Quote | None, changes: list[m.Change], disrupted: list[Any]) -> str:
+    if trip.status == "cancelled":
+        return "cancelled"
     if disrupted and not any(c.status in ACTIVE_CHANGE and "rebook" in c.kind for c in changes):
         return "disrupted"
     if any(c.status in ACTIVE_CHANGE for c in changes):
@@ -73,12 +75,13 @@ NEXT_STEP = {
     "approve": "Approve the booking",
     "booked": "Watching for disruptions",
     "disrupted": "Rebook the cancelled flight",
+    "cancelled": "Refunds from the airlines pending",
 }
 
 
 def _trip_card(s: Session, trip: m.Trip, with_disruptions: bool = True) -> dict[str, Any]:
     d = trip.data
-    travellers = s.query(m.Traveller).filter_by(trip_id=trip.id).all()
+    travellers = s.query(m.Traveller).filter_by(trip_id=trip.id, status="active").all()
     origins: dict[str, int] = {}
     for t in travellers:
         origins[t.origin] = origins.get(t.origin, 0) + 1
@@ -87,7 +90,8 @@ def _trip_card(s: Session, trip: m.Trip, with_disruptions: bool = True) -> dict[
     disrupted = _disrupted(s, trip.id) if with_disruptions else []
     stage = _stage(trip, quote, changes, disrupted)
     open_change = next((c for c in changes if c.status in ACTIVE_CHANGE), None)
-    booked = sum(c.total_charge_paise for c in changes if c.status == "done")
+    booked = sum(c.total_charge_paise - int(c.diff.get("total_refund_paise") or 0) for c in changes
+                 if c.status == "done")
     agency = s.get(m.Agency, trip.agency_id)
     return {
         "trip_id": trip.id, "name": d["name"], "kind": d.get("kind"), "status": trip.status, "stage": stage,

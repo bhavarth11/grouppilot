@@ -405,22 +405,26 @@ def _air_ticket_lookup(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any
 
 
 def _air_change_request(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
-    """Full cancellation of a ticketed PNR whose flight the airline cancelled: a refund with no charge. TBO works
-    it offline, so the booking becomes pending_airline until GetChangeRequestStatus says Completed."""
+    """Ask the airline desk to cancel or reissue tickets (SendChangeRequest). By default a full cancellation of a PNR
+    whose flight the airline cancelled: a refund with no charge. TBO works these offline, so a cancelled booking
+    becomes pending_airline until GetChangeRequestStatus says Completed. With `keep_status` (some tickets of a PNR
+    cancelled, or a name reissued) the PNR itself stays live."""
+    p = op.params
     try:
-        out = _air_resp_inner(call(get_tbo().air_send_change_request, op.params["tbo_booking_id"], 1,
-                                   int(op.params.get("cancellation_type", 2)), None,
-                                   op.params.get("remarks", "Flight cancelled by the airline: full refund")))
+        out = _air_resp_inner(call(get_tbo().air_send_change_request, p["tbo_booking_id"], int(p.get("request_type", 1)),
+                                   int(p.get("cancellation_type", 2)), p.get("ticket_ids"),
+                                   p.get("remarks", "Flight cancelled by the airline: full refund")))
         crs = [x["ChangeRequestId"] for x in out.get("TicketCRInfo") or []]
     except StepFailed as e:
-        if "already open" not in str(e):
-            raise
+        if "already open" not in str(e) or step.attempts < 2:
+            raise  # refused, or someone else's request is open on this ticket: the agent has to look
         crs = []  # our earlier call got through before a timeout: the request is already with the airline
-    b = ctx.s.get(m.Booking, op.params["booking_id"])
+    b = ctx.s.get(m.Booking, p["booking_id"])
     if b:
-        b.status = "pending_airline"
+        if not p.get("keep_status"):
+            b.status = "pending_airline"
         b.data = {**b.data, "change_requests": (b.data.get("change_requests") or []) + crs}
-    return {"change_requests": crs, "pnr": op.params.get("pnr")}
+    return {"change_requests": crs, "pnr": p.get("pnr")}
 
 
 def _transfer_book(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
@@ -527,6 +531,15 @@ def _transfer_cancel_booking(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[st
     return _cancel_booking(ctx, op, "transfer", get_tbo().transfer_cancel, op.params["supplier_id"])
 
 
+def _use_quote(ctx: Ctx, quote_id: str) -> None:
+    """The quote behind the new bookings becomes the booked one; the one it replaces is history."""
+    for q in ctx.s.query(m.Quote).filter(m.Quote.trip_id == ctx.trip.id):
+        if q.id != quote_id and q.status not in ("accepted", "option"):
+            continue
+        status = "accepted" if q.id == quote_id else "superseded"
+        q.status, q.data = status, {**q.data, "status": status}
+
+
 def _trip_reschedule(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
     """Our own record only: the trip's dates (and its must-arrive-by day) follow the bookings that replaced it."""
     data = dict(ctx.trip.data)
@@ -535,10 +548,37 @@ def _trip_reschedule(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
     if data.get("must_arrive_by"):
         data["must_arrive_by"] = op.params["start"] + str(data["must_arrive_by"])[10:]
     ctx.trip.data = data
-    for q in ctx.s.query(m.Quote).filter(m.Quote.trip_id == ctx.trip.id, m.Quote.status.in_(("accepted", "option"))):
-        status = "accepted" if q.id == op.params.get("quote_id") else "superseded"
-        q.status, q.data = status, {**q.data, "status": status}
+    _use_quote(ctx, op.params["quote_id"])
     return {"from": old, "to": op.params["start"]}
+
+
+def _trip_update(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    """Our own record only: who travels, how a name is spelt, or that the trip is off."""
+    p = op.params
+    for tid, name in (p.get("rename") or {}).items():
+        t = ctx.s.get(m.Traveller, tid)
+        if t:
+            t.data = {**t.data, "full_name": name}
+    if drop := set(p.get("drop") or []):
+        for t in ctx.travellers(sorted(drop)):
+            t.status, t.data = "dropped", {**t.data, "status": "dropped"}
+        for b in ctx.s.query(m.Booking).filter_by(trip_id=ctx.trip.id, product="air", status="ticketed"):
+            on = b.data.get("travellers") or []
+            stay = [x for x in on if x not in drop]
+            if len(stay) == len(on):
+                continue
+            b.amount_paise = b.amount_paise * len(stay) // len(on)
+            b.data = {**b.data, "travellers": stay, "pax_order": b.data.get("pax_order") or on}
+            if not stay:
+                b.status = "pending_airline"
+    if p.get("quote_id"):
+        _use_quote(ctx, p["quote_id"])
+    if p.get("cancel"):
+        ctx.trip.status = "cancelled"
+        ctx.trip.data = {**ctx.trip.data, "status": "cancelled"}
+        for q in ctx.s.query(m.Quote).filter_by(trip_id=ctx.trip.id, status="option"):
+            q.status, q.data = "superseded", {**q.data, "status": "superseded"}
+    return {k: v for k, v in p.items() if k in ("drop", "rename", "cancel")}
 
 
 def _group_desk(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
@@ -592,13 +632,14 @@ HANDLERS: dict[str, Handler] = {
     "hotel.cancel": Handler(_hotel_cancel_booking, _hotel_cancel_lookup),
     "transfer.cancel": Handler(_transfer_cancel_booking, _transfer_cancel_lookup),
     "trip.reschedule": Handler(_trip_reschedule),
+    "trip.update": Handler(_trip_update),
     "transfer.book": Handler(_transfer_book, _transfer_lookup, _transfer_cancel),
     "group_desk.request": Handler(_group_desk, None, _group_desk_withdraw),
     "ledger.post": Handler(_ledger),
     "notify": Handler(_notify),
 }
 LET_GO = {"air.change_request", "hotel.cancel", "transfer.cancel"}  # cancelling what an earlier change booked
-LET_GO_KINDS = {"move_trip"}
+LET_GO_KINDS = {"move_trip", "remove_traveller", "cancel_trip"}
 READ_ONLY = {"hotel.prebook", "air.farequote", "ledger.post", "notify"}  # safe to simply call again
 
 

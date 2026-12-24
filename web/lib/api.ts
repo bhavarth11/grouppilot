@@ -3,6 +3,16 @@ import { stateHeaders } from "@/lib/demoState";
 
 export const API = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
 
+/** What to show when a request fails: TBO or API errors as they are, never a page of HTML from the host. */
+export function errorText(status: number, body: string): string {
+  if (/^\s*</.test(body)) {
+    return status === 403
+      ? "The demo's host is checking this browser because of heavy traffic. Wait a minute, then reload the page: your demo is saved."
+      : `The demo's host answered ${status}. Reload the page and try again: your demo is saved.`;
+  }
+  return `${status} ${body}`;
+}
+
 export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const sync = stateHeaders(init?.method ?? "GET", path);
   const r = await fetch(`${API}${path}`, {
@@ -13,7 +23,7 @@ export async function api<T>(path: string, init?: RequestInit): Promise<T> {
   if (!r.ok) {
     const body = await r.text();
     sync.done(r);
-    throw new Error(`${r.status} ${body}`);
+    throw new Error(errorText(r.status, body));
   }
   const data = (await r.json()) as T;
   sync.done(r);
@@ -150,7 +160,7 @@ export type Progress = {
 };
 
 // Read models from /views (shaped for these screens; the API owns every number in them).
-export type Stage = "brief" | "quoted" | "approve" | "booked" | "disrupted";
+export type Stage = "brief" | "quoted" | "approve" | "booked" | "disrupted" | "cancelled";
 
 export type ChangeRow = {
   change_id: string;

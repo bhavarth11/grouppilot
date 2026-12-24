@@ -97,7 +97,8 @@
               "modify",
               "disruption_rebook",
               "refund",
-              "move_trip"
+              "move_trip",
+              "cancel_trip"
             ],
             "title": "Kind",
             "type": "string"
@@ -376,7 +377,8 @@
                   "ledger.post",
                   "notify",
                   "group_desk.request",
-                  "trip.reschedule"
+                  "trip.reschedule",
+                  "trip.update"
                 ],
                 "type": "string"
               },
@@ -407,7 +409,8 @@
               "ledger.post",
               "notify",
               "group_desk.request",
-              "trip.reschedule"
+              "trip.reschedule",
+              "trip.update"
             ],
             "title": "Op",
             "type": "string"

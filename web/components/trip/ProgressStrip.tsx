@@ -9,12 +9,12 @@ const STEPS = [
   { id: "quoted", label: "Plan and quote", sub: "Priced on TBO" },
   { id: "approve", label: "Approve", sub: "One signed change" },
   { id: "booked", label: "Book", sub: "Safe, step by step" },
-  { id: "watch", label: "Watch", sub: "Disruptions handled" },
+  { id: "watch", label: "Change", sub: "Plans and disruptions" },
 ] as const;
 
 /** Where this trip is, and what comes next. */
 export function ProgressStrip({ stage, executing }: { stage: Stage; executing?: boolean }) {
-  const at = { brief: 1, quoted: 2, approve: 2, booked: 4, disrupted: 4 }[stage] + (executing ? 1 : 0);
+  const at = { brief: 1, quoted: 2, approve: 2, booked: 4, disrupted: 4, cancelled: 5 }[stage] + (executing ? 1 : 0);
   return (
     <ol className="flex items-stretch rounded-xl border border-line bg-white p-1.5 shadow-card">
       {STEPS.map((s, i) => {

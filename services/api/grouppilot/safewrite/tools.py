@@ -131,3 +131,71 @@ def propose_trip_move(ctx: ToolContext, args: ProposeMoveIn) -> ToolResult:
          "status": "proposed: waiting for the agent's approval in GroupPilot"},
         f"Proposed {d.change_id}: {_inr(out['net_paise'])} net to pay; waiting for approval",
     )
+
+
+class CancelTripIn(BaseModel):
+    trip_id: str
+
+
+class DropTravellersIn(BaseModel):
+    trip_id: str
+    traveller_ids: list[str] = Field(description="Ids of the travellers who are no longer coming")
+
+
+class NameCorrectionIn(BaseModel):
+    trip_id: str
+    traveller_id: str
+    new_name: str = Field(description="Full name exactly as on the traveller's ID")
+
+
+def _proposal(out: dict, **extra: object) -> ToolResult:
+    d, net = out["change"], out["net_paise"]
+    money = f"{inr(net)} net to pay" if net > 0 else f"{inr(-net)} comes back" if net < 0 else "no charge from us"
+    return ToolResult(
+        {"change_id": d.change_id, "summary": d.summary, "total_charge_inr": round_inr(d.total_charge_paise),
+         "total_refund_inr": round_inr(d.total_refund_paise), "net_inr": round_inr(net), **extra,
+         "steps": [f"{o.seq}. {o.params.get('label', o.op)}" + ("" if o.reversible else " (can't be undone)")
+                   for o in d.ops],
+         "after": d.after, "status": "proposed: waiting for the agent's approval in GroupPilot"},
+        f"Proposed {d.change_id}: {money}; waiting for approval")
+
+
+def _proposer(ctx: ToolContext) -> str:
+    return ctx.actor if ctx.actor in ("copilot", "agent", "bot") else "system"
+
+
+@tool("propose_calling_off_trip", "Propose cancelling a whole booked trip: asks TBO what each ticket, room and transfer "
+      "costs to cancel today, and shows what each payer gets back. Nothing is cancelled until the agent approves it "
+      "in GroupPilot.", "propose", CancelTripIn)
+def propose_calling_off_trip(ctx: ToolContext, args: CancelTripIn) -> ToolResult:
+    from . import aftercare
+
+    out = aftercare.propose_cancel_trip(ctx.session, args.trip_id, _proposer(ctx))
+    by: dict[str, int] = {}
+    for x in out["costs"]["lines"]:
+        by[x["product"]] = by.get(x["product"], 0) + x["charge_paise"]
+    return _proposal(out, paid_inr=round_inr(out["paid_paise"]),
+                     cancellation_inr=round_inr(out["costs"]["charge_paise"]),
+                     charges_by_product_inr={k: round_inr(v) for k, v in by.items()})
+
+
+@tool("propose_drop_travellers", "Propose taking travellers off a booked trip: cancels only their tickets with the "
+      "airline, books fewer rooms if the hotel is still free to cancel, and works out each payer's refund. Nothing "
+      "changes until the agent approves it in GroupPilot.", "propose", DropTravellersIn)
+def propose_drop_travellers(ctx: ToolContext, args: DropTravellersIn) -> ToolResult:
+    from . import aftercare
+
+    out = aftercare.propose_drop(ctx.session, args.trip_id, args.traveller_ids, _proposer(ctx))
+    return _proposal(out, leaving=out["names"], travellers_after=out["heads"], tickets_cancelled=out["seats"],
+                     cancellation_inr=round_inr(out["air_charge_paise"]), rooms=out["rooms"],
+                     new_total_inr=round_inr(out["new_total_paise"]))
+
+
+@tool("propose_name_correction", "Propose correcting a traveller's name on a booked trip: asks the airline to reissue "
+      "each of their tickets (the airline decides, and sets any fee) and corrects our record. Nothing is sent until "
+      "the agent approves it in GroupPilot.", "propose", NameCorrectionIn)
+def propose_name_correction(ctx: ToolContext, args: NameCorrectionIn) -> ToolResult:
+    from . import aftercare
+
+    out = aftercare.propose_name_correction(ctx.session, args.trip_id, args.traveller_id, args.new_name, _proposer(ctx))
+    return _proposal(out, old_name=out["old_name"], new_name=out["new_name"], tickets=out["tickets"])

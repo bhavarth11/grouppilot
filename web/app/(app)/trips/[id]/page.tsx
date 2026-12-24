@@ -25,7 +25,8 @@ import { ActivityList } from "@/components/ActivityList";
 import { CopilotPanel, type LiveTurn } from "@/components/trip/CopilotPanel";
 import { BriefCard, PlanView } from "@/components/trip/PlanView";
 import { MoveOptions, type MoveComparison } from "@/components/trip/MoveOptions";
-import { MOVE_ASK } from "@/components/tour/steps";
+import { MOVE_ASK, ZENITH } from "@/components/tour/steps";
+import { changeCopy, netText } from "@/lib/change";
 import { ProgressStrip } from "@/components/trip/ProgressStrip";
 import { ReviewDrawer } from "@/components/trip/ReviewDrawer";
 import { PaymentsPanel, TravellersTable } from "@/components/trip/TripTabs";
@@ -34,7 +35,7 @@ import type { Activity } from "@/lib/api";
 
 type Chat = { mode: string; messages: (ChatMessage & { at?: string })[]; steps: Step[] };
 type Tab = "plan" | "travellers" | "payments" | "activity";
-const PROPOSERS = ["propose_booking", "propose_rebooking", "propose_trip_move"];
+const PROPOSERS = ["propose_booking", "propose_rebooking", "propose_trip_move", "propose_drop_travellers", "propose_calling_off_trip", "propose_name_correction"];
 const PLANNERS = ["build_quote", "revise_quote"];
 const CITY: Record<string, string> = { DEL: "Delhi", BOM: "Mumbai", BLR: "Bengaluru" };
 const WHATIF_NOTE: Record<string, string> = {
@@ -307,10 +308,10 @@ export default function TripPage() {
             <Callout
               tone="amber"
               icon={<BadgeCheck className="h-4 w-4" />}
-              title={`${open.kind === "move_trip" ? "Change of plans" : open.kind === "rebook" ? "Rebooking" : "Booking"} ready for your approval · ${open.kind === "move_trip" ? `${inr(Math.round(open.total_charge_paise / 100) * 100 - Math.round(open.total_refund_paise / 100) * 100)} net` : inr(open.total_charge_paise)}`}
+              title={changeCopy(open.kind) ? `${changeCopy(open.kind)?.ready} ready for your approval${netText(open)}` : `${open.kind.includes("rebook") ? "Rebooking" : "Booking"} ready for your approval · ${inr(open.total_charge_paise)}`}
               action={<Button variant="dark" size="md" data-tour="review-button" onClick={() => openChange(open.change_id)}>Review and approve</Button>}
             >
-              {tidy(open.summary)}. Proposed by the copilot; nothing is booked until you approve.
+              {tidy(open.summary)}. Proposed by the copilot; nothing {changeCopy(open.kind) ? "changes" : "is booked"} until you approve.
               {open.total_refund_paise > 0 && <> Refunds {inr(open.total_refund_paise)}.</>}
             </Callout>
           )}
@@ -318,12 +319,13 @@ export default function TripPage() {
             <Callout
               tone="green"
               icon={<BadgeCheck className="h-4 w-4" />}
-              title={lastDone.kind === "move_trip" ? `Trip moved on TBO · ${lastDone.summary?.replace(/^Move the trip to /, "") ?? ""}` : `Booked on TBO · ${inr(lastDone.total_charge_paise)}`}
-              action={<Button size="sm" onClick={() => openChange(lastDone.change_id)}>{lastDone.kind === "move_trip" ? "View the change" : "View the booking"}</Button>}
+              title={changeCopy(lastDone.kind) ? `${changeCopy(lastDone.kind)?.done} · ${tidy(lastDone.summary)}` : `Booked on TBO · ${inr(lastDone.total_charge_paise)}`}
+              action={<Button size="sm" onClick={() => openChange(lastDone.change_id)}>{changeCopy(lastDone.kind) ? "View the change" : "View the booking"}</Button>}
             >
-              {lastDone.kind === "move_trip"
-                ? `${lastDone.steps} steps ran in order: new trip booked first, old bookings cancelled last. Airline cancellations show as pending until the airline confirms. Everything is in the audit log.`
-                : `${lastDone.steps} steps ran in order and are in the audit log. GroupPilot is watching these PNRs for cancellations.`}
+              {lastDone.steps} steps ran in order and are in the audit log.{" "}
+              {changeCopy(lastDone.kind)
+                ? "Airline requests show as pending until the airline confirms."
+                : "GroupPilot is watching these PNRs for cancellations."}
             </Callout>
           )}
 
@@ -387,8 +389,17 @@ function chips(trip: TripDetail, plan: Plan): { text: string; tour?: string }[] 
   const stage = plan.trip.stage;
   if (!plan.quote) return [{ text: "Plan this from the brief", tour: "chip-plan" }];
   if (stage === "disrupted") return [{ text: `IndiGo cancelled ${plan.trip.disruptions[0]?.flight ?? "the flight"}. What do we do?` }];
-  if (stage === "approve" || stage === "booked") {
-    return stage === "booked" ? [{ text: MOVE_ASK, tour: "chip-move" }, { text: "Any disruptions on this trip?" }] : [];
+  if (stage === "approve" || stage === "cancelled") return [];
+  if (stage === "booked") {
+    if (trip.trip_id !== ZENITH) return [{ text: "Plans changed. Can we push the trip by a week?" }, { text: "Any disruptions on this trip?" }];
+    // One example of each everyday change after booking; an example disappears once it has been done.
+    const here = new Set(trip.traveller_list.filter((t) => t.status === "active").map((t) => t.name));
+    const out: { text: string; tour?: string }[] = [];
+    if (!plan.trip.changes.some((c) => c.kind === "move_trip" && c.status === "done")) out.push({ text: MOVE_ASK, tour: "chip-move" });
+    if (here.has("Pooja Shetty") && here.has("Nikhil Patil")) out.push({ text: "Pooja Shetty and Nikhil Patil have dropped out. What do we get back?" });
+    if (here.has("Rajat Verma")) out.push({ text: "Rajat Verma's ID says Rajat Varma. Can you fix the name?" });
+    out.push({ text: "Zenith wants to cancel the whole offsite. What do we get back?" });
+    return out;
   }
   const origins = Object.keys(trip.by_origin);
   const group = origins.includes("DEL") ? "DEL" : origins[origins.length - 1];

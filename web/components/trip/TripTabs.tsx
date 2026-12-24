@@ -17,7 +17,7 @@ export function TravellersTable({ trip }: { trip: TripDetail }) {
     <Card>
       <CardHeader
         title="Travellers"
-        sub={`${trip.travellers} people in ${new Set(trip.traveller_list.map((t) => t.household)).size} households`}
+        sub={`${trip.travellers} people in ${new Set(trip.traveller_list.filter((t) => t.status === "active").map((t) => t.household)).size} households`}
         right={
           <div className="flex h-8 items-center gap-2 rounded-lg border border-line px-2.5 text-[12.5px]">
             <Search className="h-3.5 w-3.5 text-faint" />
@@ -42,7 +42,8 @@ export function TravellersTable({ trip }: { trip: TripDetail }) {
                 <td className="px-5 py-2.5">
                   <div className="flex items-center gap-2.5">
                     <Avatar text={initials(t.name)} className="h-6 w-6 text-[9.5px]" />
-                    <span className="font-medium">{t.name}</span>
+                    <span className={t.status === "active" ? "font-medium" : "text-faint line-through"}>{t.name}</span>
+                    {t.status !== "active" && <Badge tone="neutral">Dropped out</Badge>}
                   </div>
                 </td>
                 <td className="px-3 py-2.5"><span className="rounded bg-slate-100 px-1.5 py-0.5 text-[11.5px] font-medium text-slate-600">{t.origin}</span></td>

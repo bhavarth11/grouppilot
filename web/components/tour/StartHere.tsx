@@ -28,11 +28,11 @@ export function StartHere() {
             <span className="text-[13px] font-medium text-white/80">GroupPilot · working prototype for TBO VoyageHack 4.0</span>
           </div>
           <h2 className="relative mt-4 text-[22px] font-semibold leading-tight tracking-tight">
-            Book a 28-person group trip on TBO with one safe approval.
+            When a booked group trip changes, fix it with one safe approval.
           </h2>
           <p className="relative mt-2 text-[14px] leading-relaxed text-white/85">
-            A copilot plans and prices group trips on TBO&apos;s Air, Hotel and Transfer APIs. A safe write layer books them only
-            after an agent approves the exact plan, and undoes everything if TBO fails halfway.
+            Clients move dates and swap hotels after booking. The copilot asks TBO what each change costs, compares the options and
+            lines up one change. Nothing is booked or cancelled until an agent approves it.
           </p>
         </div>
         <div className="px-7 py-5">
@@ -41,7 +41,7 @@ export function StartHere() {
             <Option
               icon={<Compass className="h-4.5 w-4.5" />}
               title="Take the guided demo · about 3 minutes"
-              body={`${STEPS.length} short steps through the real app: the brief, the plan, one approval, 24 bookings, then a cancelled flight and its rebooking. Press → to move on, or click along yourself.`}
+              body={`${STEPS.length} short steps through the real app: book a 28-person offsite, then the client moves the dates. See what each option costs and approve one. Press → to move on, or click along yourself.`}
               primary
               onClick={() => tour.start(0)}
             />
@@ -57,7 +57,7 @@ export function StartHere() {
             <Option
               icon={<MousePointer2 className="h-4.5 w-4.5" />}
               title="Explore on your own"
-              body="Start at the desk. The “What if…?” menu replays the hard cases: a failure mid-booking, a timeout, a cancelled flight."
+              body="Start at the desk. The “What if…?” menu replays the hard cases: a failure mid-booking, a timeout, an airline cancelling a flight."
               onClick={close}
             />
           </div>
