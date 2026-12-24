@@ -61,7 +61,8 @@ def build_ops(s: Session, quote: Quote) -> tuple[list[Op], list[Deadline], list[
         opt = row.data
         base = {"option_id": option_id}
         if g["product"] == "hotel":
-            name = f'{opt["rooms"]} rooms at {opt["hotel_name"]}'
+            rooms = f'{opt["rooms"]} room{"" if opt["rooms"] == 1 else "s"}'
+            name = f'{rooms} at {opt["hotel_name"]}'
             if opt["rooms"] > policy.group_desk_rooms:
                 ops.append(dict(op="group_desk.request", params={**base, "rooms": opt["rooms"],
                                 "label": f"Ask the group desk for {name}"}, reversible=True,
@@ -74,7 +75,7 @@ def build_ops(s: Session, quote: Quote) -> tuple[list[Op], list[Deadline], list[
                                 reversible=bool(opt["refundable"]),
                                 compensation="hotel.cancel" if opt["refundable"] else None,
                                 expected_paise=opt["total_paise"]))
-                after.append(f'{opt["rooms"]} rooms booked at {opt["hotel_name"]}')
+                after.append(f'{rooms} booked at {opt["hotel_name"]}')
             if opt.get("cancel_by"):
                 deadlines.append(Deadline(what=f'Free cancellation at {opt["hotel_name"]}',
                                           at=datetime.fromisoformat(opt["cancel_by"])))

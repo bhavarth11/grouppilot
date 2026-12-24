@@ -28,6 +28,11 @@ DROP_OUT = re.compile(r"\b(?:dropp?(?:ed|ing)? out|drop out|not coming|can'?t (?
                       r"|won'?t (?:come|join|make it|be (?:coming|joining))|pulled out|remove|take off)\b", re.I)
 NEW_NAME = re.compile(r"\b(?:should (?:be|say)|is (?:actually|really)|says|to|spelt|spelled)\s+"
                       r"((?:[A-Z]\.|[A-Z][\w'-]+)(?:\s+(?:[A-Z]\.|[A-Z][\w'-]+))+)")
+JOIN = re.compile(r"\b(?:joining|joins?|joined|coming along|to the (?:trip|group|offsite|list))\b", re.I)
+CITIES = {"mumbai": "BOM", "delhi": "DEL", "bengaluru": "BLR", "bangalore": "BLR", "chennai": "MAA",
+          "hyderabad": "HYD", "kolkata": "CCU", "pune": "PNQ", "ahmedabad": "AMD", "jaipur": "JAI"}
+NOT_NAMES = re.compile(r"\b(?:Add|Please|Can|Could|Also|And|We|One|Two|Three|More|People|From|What|Zenith|New|"
+                       + "|".join(c.title() for c in CITIES) + r")\b")
 TODO_WORDS = {"cruise": "cruise", "boat": "boat", "dinner": "dinner", "shack": "dinner", "spice": "spice",
               "farm": "spice", "folk": "folk", "dance": "folk"}
 TODO_ASK = re.compile(r"\b(?:things to do|experiences?|activit(?:y|ies)|sightseeing|cruise|boat|dinner|spice farm|"
@@ -498,8 +503,30 @@ def experiences(ctx: registry.ToolContext, on_step: Any, text: str) -> str:
         "of the trip.", "", "It's ready for your approval. Nothing is booked until you approve."])
 
 
+def join_late(ctx: registry.ToolContext, on_step: Any, text: str) -> str:
+    names = re.findall(r"\b[A-Z][\w'-]+(?: [A-Z][\w'-]+)+", NOT_NAMES.sub(",", text))
+    origin = next((code for c, code in CITIES.items() if re.search(rf"\b{c}\b", text, re.I)), None)
+    if not names or origin is None:
+        return ("Who's joining, and from which city? Give me full names as on their ID, for example \"Isha Kapoor and "
+                "Dev Malhotra are joining from Mumbai\".")
+    r = _call(ctx, on_step, "propose_join_travellers", trip_id=ctx.trip_id, names=names, origin=origin).data
+    out, back = r["flights"]
+    budget = _budget_per_head(_trip_brief(ctx))
+    return "\n".join([
+        f"I've lined up {r['joining']}. That makes {r['travellers_after']} travellers, and nobody else's bookings or "
+        "bill change.", "",
+        f"Flights: {'the same flights as the group from their city' if r['same_flights'] else 'the group flights are full, so the best others are'}, "
+        f"{out} and {back}, at today's fare.",
+        f"Hotel: {r['room']}.",
+        "Transfers: " + (f"{r['own_transfers']} of their own, because the group's vehicles are full."
+                         if r["own_transfers"] else "seats in the group's vehicles."), "",
+        f"{inr(r['net_inr'] * 100)} in all, {inr(r['per_head_inr'] * 100)} a head"
+        + (f" against the {inr(budget * 100)} budget" if budget else "") + f", paid by {' and '.join(r['payers'])}.", "",
+        "It's ready for your approval. Nothing is booked until you approve."])
+
+
 def after_booking(ctx: registry.ToolContext, on_step: Any, text: str) -> str | None:
-    """Everyday changes to a booked trip: a wrong name, people dropping out, the whole trip off."""
+    """Everyday changes to a booked trip: a wrong name, people dropping out or joining, the whole trip off."""
     if not _booked(ctx):
         return None
     people = _named(ctx, text)
@@ -508,6 +535,8 @@ def after_booking(ctx: registry.ToolContext, on_step: Any, text: str) -> str | N
         return fix_name(ctx, on_step, people[0], nn.group(1))
     if people and DROP_OUT.search(text):
         return drop_out(ctx, on_step, people)
+    if JOIN.search(text) and not DROP_OUT.search(text) and not TODO_ASK.search(text) and not MOVE_TRIP.search(text):
+        return join_late(ctx, on_step, text)
     if CANCEL_TRIP.search(text) and not FLIGHT_NO.search(text.upper()):
         return cancel_trip(ctx, on_step)
     if TODO_ASK.search(text) and not PICK_OPTION.search(text) and not MOVE_TRIP.search(text):

@@ -264,6 +264,39 @@
     "name": "propose_experience"
   },
   {
+    "description": "Propose adding people who join a booked trip late: seats on their city's group flights at today's fare, a room and a transfer if the group's are full. Nobody else's bookings change. Nothing is booked until the agent approves it in GroupPilot.",
+    "input_schema": {
+      "properties": {
+        "names": {
+          "description": "Full names as on their ID, adults only",
+          "items": {
+            "type": "string"
+          },
+          "maxItems": 20,
+          "minItems": 1,
+          "title": "Names",
+          "type": "array"
+        },
+        "origin": {
+          "description": "IATA code of the city they fly from, e.g. BOM",
+          "title": "Origin",
+          "type": "string"
+        },
+        "trip_id": {
+          "title": "Trip Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "trip_id",
+        "names",
+        "origin"
+      ],
+      "type": "object"
+    },
+    "name": "propose_join_travellers"
+  },
+  {
     "description": "Propose correcting a traveller's name on a booked trip: asks the airline to reissue each of their tickets (the airline decides, and sets any fee) and corrects our record. Nothing is sent until the agent approves it in GroupPilot.",
     "input_schema": {
       "properties": {

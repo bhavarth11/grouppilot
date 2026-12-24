@@ -35,7 +35,7 @@ import type { Activity } from "@/lib/api";
 
 type Chat = { mode: string; messages: (ChatMessage & { at?: string })[]; steps: Step[] };
 type Tab = "plan" | "travellers" | "payments" | "activity";
-const PROPOSERS = ["propose_booking", "propose_rebooking", "propose_trip_move", "propose_drop_travellers", "propose_calling_off_trip", "propose_name_correction", "propose_experience"];
+const PROPOSERS = ["propose_booking", "propose_rebooking", "propose_trip_move", "propose_drop_travellers", "propose_calling_off_trip", "propose_name_correction", "propose_experience", "propose_join_travellers"];
 const PLANNERS = ["build_quote", "revise_quote"];
 const CITY: Record<string, string> = { DEL: "Delhi", BOM: "Mumbai", BLR: "Bengaluru" };
 const WHATIF_NOTE: Record<string, string> = {
@@ -323,8 +323,8 @@ export default function TripPage() {
               action={<Button size="sm" onClick={() => openChange(lastDone.change_id)}>{changeCopy(lastDone.kind) ? "View the change" : "View the booking"}</Button>}
             >
               {lastDone.steps} steps ran in order and are in the audit log.{" "}
-              {lastDone.kind === "add_experience"
-                ? "The rest of the trip wasn't touched."
+              {["add_experience", "add_traveller"].includes(lastDone.kind)
+                ? "The bookings already made weren't touched."
                 : changeCopy(lastDone.kind)
                 ? "Airline requests show as pending until the airline confirms."
                 : "GroupPilot is watching these PNRs for cancellations."}
@@ -399,6 +399,7 @@ function chips(trip: TripDetail, plan: Plan): { text: string; tour?: string }[] 
     const out: { text: string; tour?: string }[] = [];
     if (!plan.trip.changes.some((c) => c.kind === "move_trip" && c.status === "done")) out.push({ text: MOVE_ASK, tour: "chip-move" });
     if (here.has("Pooja Shetty") && here.has("Nikhil Patil")) out.push({ text: "Pooja Shetty and Nikhil Patil have dropped out. What do we get back?" });
+    if (!here.has("Isha Kapoor")) out.push({ text: "Isha Kapoor and Dev Malhotra are joining late from Mumbai" });
     if (!plan.experiences.length) out.push({ text: "Any experiences for the whole group on the first evening?" });
     if (here.has("Rajat Verma")) out.push({ text: "Rajat Verma's ID says Rajat Varma. Can you fix the name?" });
     out.push({ text: "Zenith wants to cancel the whole offsite. What do we get back?" });

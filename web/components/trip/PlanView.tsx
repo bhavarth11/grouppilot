@@ -175,11 +175,10 @@ export function PlanView({ plan, trip }: { plan: Plan; trip: TripDetail }) {
 }
 
 function TransfersCard({ plan }: { plan: Plan }) {
-  const byDay = new Map<string, { count: number; vehicles: string[]; amount: number }>();
+  const byDay = new Map<string, { counts: Map<string, number>; amount: number }>();
   for (const t of plan.transfers) {
-    const d = byDay.get(t.service_date) ?? { count: 0, vehicles: [], amount: 0 };
-    d.count += t.vehicles;
-    d.vehicles.push(t.vehicle);
+    const d = byDay.get(t.service_date) ?? { counts: new Map<string, number>(), amount: 0 };
+    d.counts.set(t.vehicle, (d.counts.get(t.vehicle) ?? 0) + t.vehicles);
     d.amount += t.amount_paise;
     byDay.set(t.service_date, d);
   }
@@ -191,7 +190,7 @@ function TransfersCard({ plan }: { plan: Plan }) {
           <li key={d} className="flex items-center gap-3 px-5 py-3 text-[13px]">
             <span className="w-14 text-muted">{day(d)}</span>
             <span className="flex-1">
-              {v.count} × {v.vehicles[0]} <span className="text-muted">{i === 0 ? "airport → hotel" : "hotel → airport"}</span>
+              {[...v.counts].map(([name, n]) => `${n} × ${name}`).join(" and ")} <span className="text-muted">{i === 0 ? "airport → hotel" : "hotel → airport"}</span>
             </span>
             <span className="tnum font-medium">{inr(v.amount)}</span>
           </li>

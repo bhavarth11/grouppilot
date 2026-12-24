@@ -172,6 +172,22 @@ def _opt(s: Session, trip_id: str, option_id: str) -> dict[str, Any]:
     return dict(o.data, product=o.product) if o else {"option_id": option_id}
 
 
+def _same_rooms_together(hotels: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Rooms added for late joiners show with the group's, if the hotel, room, nightly rate and terms are the same."""
+    out: dict[tuple[Any, ...], dict[str, Any]] = {}
+    for h in hotels:
+        rate = round((h.get("per_room_night_paise") or 0) / 100)  # a bigger booking can round a few paise apart
+        key = (h.get("hotel_name"), h.get("room_name"), h.get("cancel_by"), rate)
+        if not h.get("hotel_name") or h["topup_paise"]:
+            key = (h.get("option_id"), id(h))
+        if key not in out:
+            out[key] = h
+            continue
+        for k in ("rooms", "total_paise", "amount_paise", "travellers"):
+            out[key][k] = (out[key].get(k) or 0) + (h.get(k) or 0)
+    return list(out.values())
+
+
 @router.get("/trips/{trip_id}/plan")
 def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
     """The current quote as an itinerary: each origin group's flights out and back, the hotel, the transfers."""
@@ -204,8 +220,11 @@ def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
             g = groups.setdefault(origin, {"origin": origin, "city": CITY.get(origin, origin), "travellers": set(),
                                            "outbound": None, "return": None, "amount_paise": 0})
             leg = "outbound" if o.get("destination") == dest else "return"
-            prev = g[leg] if g[leg] and g[leg]["option_id"] == o.get("option_id") else None
-            g[leg] = {**o, "pax": (prev["pax"] if prev else 0) + n,
+            # Late joiners are on the same flight under their own search result: show one flight, everyone on it.
+            same = g[leg] and (g[leg]["flight_number"], g[leg]["departs_at"]) == (o.get("flight_number"),
+                                                                                  o.get("departs_at"))
+            prev = g[leg] if same else None
+            g[leg] = {**(prev or o), "pax": (prev["pax"] if prev else 0) + n,
                       "amount_paise": (prev["amount_paise"] if prev else 0) + amount,
                       "pnrs": -(-((prev["pax"] if prev else 0) + n) // per_pnr)}
             g["travellers"].update(line.get("travellers") or [])
@@ -233,7 +252,7 @@ def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
         "quote": {k: q.get(k) for k in ("id", "status", "total_paise", "per_head_paise", "markup_pct", "markup_paise",
                                          "supplier_total_paise", "by_payer", "warnings", "created_at")},
         "groups": out_groups,
-        "hotels": list(hotels.values()),
+        "hotels": _same_rooms_together(list(hotels.values())),
         "transfers": sorted(transfers.values(), key=lambda x: str(x.get("service_date"))),
         "experiences": sorted(experiences.values(), key=lambda x: (str(x.get("service_date")), str(x.get("starts")))),
         "considered": considered,
