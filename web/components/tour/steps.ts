@@ -143,7 +143,7 @@ export const STEPS: TourStep[] = [
     id: "compare",
     chapter: "Plans change",
     title: "Three options, side by side",
-    body: "Each option shows the new price, the difference from what was paid, the cancellation charges, the extra to pay, and the per-head cost against the ₹32,000 budget. Every price comes from a TBO search for the new dates.",
+    body: "Each option shows the new price, the difference from what was paid, the cancellation charges, the extra to pay, and the per-head cost against the ₹32,000 budget. Flights and hotels are searched again on TBO for the new dates, and each card lists what the group could do on day one.",
     behind: "One option keeps the same hotel a week later, one swaps to a hotel with meeting rooms, and one moves two weeks. The options are set in the agency's policy file.",
     route: `/trips/${ZENITH}`,
     target: "move-options",

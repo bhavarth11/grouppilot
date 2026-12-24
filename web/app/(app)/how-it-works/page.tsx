@@ -90,7 +90,7 @@ export default function HowItWorks() {
           ))}
         </div>
         <p className="mt-3 text-[12px] text-muted">
-          This demo runs on a mock that mirrors TBO&apos;s paths, fields and limits (9 passengers per PNR, low-cost fares can&apos;t be held, prices move at PreBook). Switching to TBO&apos;s sandbox is one setting.
+          This demo runs on a mock that mirrors TBO&apos;s paths, fields and limits (9 passengers per PNR, low-cost fares can&apos;t be held, prices move at PreBook). Switching to TBO&apos;s sandbox is one setting. Transfers and things to do use our own API shape and sample data.
         </p>
       </Card>
     </div>
