@@ -12,7 +12,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
 ROOT = Path(__file__).resolve().parents[3]
 
@@ -81,6 +81,21 @@ class Instance:
                 await self.release.wait()
             return {"ok": True}
 
+        async def session():
+            """Like grouppilot.core.db.get_session: the write is committed when the request's session closes."""
+            pending: list[str] = []
+            yield pending
+            self.items += pending
+
+        @api.post("/commit/{item}")
+        async def commit(item: str, pending: list = Depends(session)) -> dict:
+            pending.append(item)
+            return {"ok": True}
+
+        @api.post("/boom")
+        async def boom() -> dict:
+            raise RuntimeError("boom")
+
         @api.post("/demo/reset")
         async def reset() -> dict:
             self._seed()
@@ -111,6 +126,13 @@ class Visitor:
     async def add(self, inst: Instance, item: str, **params) -> httpx.Response:
         h = {"x-gp-state": f"{self.session}.{self.n}", "x-gp-next": f"{self.session}.{self.n + 1}"}
         r = await inst.client.post(f"/add/{item}", headers=h, params=params)
+        self.n += 1
+        return r
+
+
+    async def post(self, inst: Instance, path: str) -> httpx.Response:
+        h = {"x-gp-state": f"{self.session}.{self.n}", "x-gp-next": f"{self.session}.{self.n + 1}"}
+        r = await inst.client.post(path, headers=h)
         self.n += 1
         return r
 
@@ -197,5 +219,29 @@ def test_a_lost_snapshot_reseeds_instead_of_answering_from_someone_elses_demo(tm
         r = await x.get(a)
         assert r.headers.get("x-gp-lost") == "1"
         assert r.json()["items"] == []
+
+    run(go())
+
+
+def test_a_write_committed_when_its_session_closes_is_in_the_snapshot(tmp_path, blobs):
+    """An approval commits after the response is produced. The next request, on another instance, must see it."""
+    async def go():
+        a, b = Instance(tmp_path, "a"), Instance(tmp_path, "b")
+        x = Visitor("x")
+        await x.post(a, "/commit/approval")
+        assert (await x.get(b)).json()["items"] == ["approval"]
+        assert (await x.get(a)).json()["items"] == ["approval"]
+
+    run(go())
+
+
+def test_an_error_page_still_reaches_the_browser_and_saves_nothing(tmp_path, blobs):
+    async def go():
+        a = Instance(tmp_path, "a")
+        a.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=a.client._transport.app,
+                                                                   raise_app_exceptions=False), base_url="http://i")
+        r = await Visitor("x").post(a, "/boom")
+        assert r.status_code == 500 and r.text
+        assert not blobs and a.gate.current == ss.DIRTY
 
     run(go())

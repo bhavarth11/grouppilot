@@ -7,7 +7,7 @@ and carries the version it last saw:
 
 - ``x-gp-state``: the version the request expects. ``<session>.0`` is the freshly seeded demo.
 - ``x-gp-next``: on a write, the version the write creates. The instance saves a snapshot under that name to a
-  private Vercel Blob store before it sends the last byte of the response.
+  private Vercel Blob store after the write is committed and before it sends the last byte of the response.
 
 An instance holding any other state (another visitor's demo, an older version, or state nobody can name) waits
 for its in-flight requests to finish, loads the snapshot (or re-seeds for ``.0``), and then answers. Requests at
@@ -191,31 +191,44 @@ class StateSync:
         nxt = headers.get("x-gp-next") if write and not reset else None
         lost = await self.enter(want, write=write, reset=reset)
         finished = False
+        last: dict[str, Any] | None = None
         try:
 
             async def tagged(message: dict[str, Any]) -> None:
-                nonlocal finished
+                nonlocal last
                 if message["type"] == "http.response.start":
                     extra = [(b"x-gp-state", self.current.encode())]
                     if lost:
                         extra.append((b"x-gp-lost", b"1"))
                     message = {**message, "headers": [*message.get("headers", []), *extra]}
-                elif message["type"] == "http.response.body" and not message.get("more_body", False):
-                    if reset:
-                        self.current = BASE
-                    elif nxt and not lost:
-                        try:
-                            await anyio.to_thread.run_sync(self._save, nxt)
-                            self.current = nxt
-                        except Exception:  # a failed save must not fail the request; others will re-seed
-                            log.exception("could not save %s", nxt)
-                            self.current = DIRTY
-                    elif write and want is not None:
-                        self.current = DIRTY  # a write that names no next version
-                    finished = True
+                elif write and message["type"] == "http.response.body" and not message.get("more_body", False):
+                    last = message  # held back until the snapshot is saved, below
+                    return
                 await send(message)
 
-            await app(scope, receive, tagged)
+            try:
+                await app(scope, receive, tagged)
+            except Exception:
+                if last is not None:  # an error page: send it, and leave the instance dirty
+                    await send(last)
+                raise
+            # Only now is the write committed: FastAPI closes the request's database session after the response has
+            # been produced. A snapshot taken any earlier would miss the write, and the visitor's next request
+            # could land on another instance and load it.
+            if last is not None:
+                if reset:
+                    self.current = BASE
+                elif nxt and not lost:
+                    try:
+                        await anyio.to_thread.run_sync(self._save, nxt)
+                        self.current = nxt
+                    except Exception:  # a failed save must not fail the request; others will re-seed
+                        log.exception("could not save %s", nxt)
+                        self.current = DIRTY
+                elif want is not None:
+                    self.current = DIRTY  # a write that names no next version
+                finished = True
+                await send(last)
         finally:
             if write and not finished:
                 self.current = DIRTY  # the response never completed, so nobody saved what the write changed
