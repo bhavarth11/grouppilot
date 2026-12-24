@@ -16,6 +16,10 @@ const COPY: Record<string, { ready: string; review: string; running: string; don
     ready: "Cancellation", review: "Review the cancellation", running: "Cancelling on TBO", done: "Trip cancelled", approve: "Cancel the trip",
     order: "Each booking is cancelled by the rules it was sold with. If TBO refuses one, the rest still go ahead and it is listed for you.",
   },
+  add_experience: {
+    ready: "Experience", review: "Review the experience", running: "Booking it", done: "Experience added", approve: "Book it",
+    order: "Only the experience is booked. The rest of the trip isn't touched.",
+  },
   modify: {
     ready: "Name correction", review: "Review the name correction", running: "Asking the airline", done: "Requests sent to the airline", approve: "Send to the airline",
     order: "One reissue request per ticket. The ticket stays valid as it is until the airline answers.",

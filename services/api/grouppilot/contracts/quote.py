@@ -7,7 +7,7 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
-Product = Literal["air", "hotel", "transfer"]
+Product = Literal["air", "hotel", "transfer", "experience"]
 
 
 class SupplierRef(BaseModel):
@@ -64,6 +64,19 @@ class TransferOption(BaseModel):
     vehicles: int
     max_pax: int
     total_paise: int
+    cancellation: str
+    ref: SupplierRef
+
+
+class ExperienceOption(BaseModel):
+    option_id: str
+    name: str
+    service_date: date
+    starts: str = Field(description="HH:MM")
+    hours: float
+    pax: int
+    total_paise: int
+    per_pax_paise: int
     cancellation: str
     ref: SupplierRef
 

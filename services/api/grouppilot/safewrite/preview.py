@@ -50,7 +50,7 @@ def preview(s: Session, change_id: str) -> Preview:
               detail="Steps that can't be undone run last" if not late_reversible
               else "A reversible step runs after one that can't be undone"),
         Check(name="pnr_size", ok=all(_seats(s, o.params.get("travellers", [])) <= policy.max_pax_per_pnr
-                                      for o in diff.ops),
+                                      for o in diff.ops if o.op.startswith("air.")),
               detail=f"Every PNR has at most {policy.max_pax_per_pnr} seated travellers (infants ride on a lap)"),
     ]
     return Preview(diff=diff, checks=checks, policy=rules, can_approve=all(c.ok for c in checks + rules))

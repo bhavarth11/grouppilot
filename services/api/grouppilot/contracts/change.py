@@ -14,11 +14,11 @@ from pydantic import BaseModel, Field
 OpName = Literal[
     "hotel.prebook", "hotel.book", "hotel.cancel",
     "air.farequote", "air.hold", "air.ticket", "air.release_pnr", "air.change_request",
-    "transfer.book", "transfer.cancel",
+    "transfer.book", "transfer.cancel", "experience.book", "experience.cancel",
     "ledger.post", "notify", "group_desk.request", "trip.reschedule", "trip.update",
 ]
 ChangeKind = Literal["book_quote", "add_traveller", "remove_traveller", "modify", "disruption_rebook", "refund",
-                     "move_trip", "cancel_trip"]
+                     "move_trip", "cancel_trip", "add_experience"]
 ChangeStatus = Literal["proposed", "approved", "executing", "done", "voided", "failed", "rolled_back"]
 Proposer = Literal["copilot", "agent", "bot", "system"]
 

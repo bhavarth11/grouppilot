@@ -1,6 +1,6 @@
 "use client";
 
-import { BedDouble, Bus, Clock3, Mail, MapPin, Plane, PlaneLanding, PlaneTakeoff, Sparkles, Utensils } from "lucide-react";
+import { BedDouble, Bus, Clock3, Mail, MapPin, Plane, PlaneLanding, PlaneTakeoff, Sparkles, Ticket, Utensils } from "lucide-react";
 import type { FlightOpt, Plan, TripDetail } from "@/lib/api";
 import { day, hm, inr, minutesBetween, time } from "@/lib/format";
 import { AiChip, AirlineMark, Badge, Button, Card, CardHeader, cx, Empty, Meter, RuleChip } from "@/components/ui";
@@ -167,6 +167,7 @@ export function PlanView({ plan, trip }: { plan: Plan; trip: TripDetail }) {
             </div>
           </Card>
           <TransfersCard plan={plan} />
+          {plan.experiences.length > 0 && <ExperiencesCard plan={plan} />}
         </div>
       </div>
     </div>
@@ -193,6 +194,25 @@ function TransfersCard({ plan }: { plan: Plan }) {
               {v.count} × {v.vehicles[0]} <span className="text-muted">{i === 0 ? "airport → hotel" : "hotel → airport"}</span>
             </span>
             <span className="tnum font-medium">{inr(v.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function ExperiencesCard({ plan }: { plan: Plan }) {
+  return (
+    <Card>
+      <CardHeader icon={<Ticket className="h-4 w-4" />} title="Things to do" sub="For the whole group" />
+      <ul className="divide-y divide-line-2">
+        {plan.experiences.map((e) => (
+          <li key={e.option_id} className="flex items-center gap-3 px-5 py-3 text-[13px]">
+            <span className="w-14 text-muted">{day(e.service_date)}</span>
+            <span className="flex-1">
+              {e.name} <span className="text-muted">{e.starts} · {e.travellers} people</span>
+            </span>
+            <span className="tnum font-medium">{inr(e.amount_paise)}</span>
           </li>
         ))}
       </ul>

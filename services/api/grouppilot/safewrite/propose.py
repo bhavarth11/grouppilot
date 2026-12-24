@@ -96,6 +96,12 @@ def build_ops(s: Session, quote: Quote) -> tuple[list[Op], list[Deadline], list[
             if opt.get("last_ticket_date"):
                 deadlines.append(Deadline(what=f'Ticket {opt["flight_number"]} by',
                                           at=datetime.fromisoformat(opt["last_ticket_date"])))
+        elif g["product"] == "experience":
+            people = sorted(set(g["travellers"]))
+            ops.append(dict(op="experience.book", params={**base, "travellers": people,
+                            "label": f'Book {g["description"]} for {len(people)}'}, reversible=True,
+                            compensation="experience.cancel", expected_paise=opt["per_pax_paise"] * len(people)))
+            after.append(f'{g["description"]} for {len(people)}')
         else:
             ops.append(dict(op="transfer.book", params={**base, "label": f'Book {g["description"]}'},
                             reversible=True, compensation="transfer.cancel", expected_paise=opt["total_paise"]))

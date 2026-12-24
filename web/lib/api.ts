@@ -63,7 +63,7 @@ export type Step = { turn_id?: string; tool: string; summary: string; ok: boolea
 export type ChatMessage = { role: "user" | "assistant"; text: string };
 
 export type QuoteLine = {
-  product: "air" | "hotel" | "transfer";
+  product: "air" | "hotel" | "transfer" | "experience";
   option_id: string;
   description: string;
   travellers: string[];
@@ -280,6 +280,15 @@ export type TransferOpt = {
   amount_paise: number;
 };
 
+export type ExperienceOpt = {
+  option_id: string;
+  name: string;
+  service_date: string;
+  starts: string;
+  travellers: number;
+  amount_paise: number;
+};
+
 export type Plan = {
   trip: TripCard;
   quote: {
@@ -297,7 +306,8 @@ export type Plan = {
   groups: { origin: string; city: string; count: number; outbound: FlightOpt | null; return: FlightOpt | null; amount_paise: number }[];
   hotels: HotelOpt[];
   transfers: TransferOpt[];
-  considered: { air: number; hotel: number; transfer: number };
+  experiences: ExperienceOpt[];
+  considered: { air: number; hotel: number; transfer: number; experience: number };
 };
 
 export type TripDetail = Trip & {

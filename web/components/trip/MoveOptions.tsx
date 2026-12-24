@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, BedDouble, CalendarDays, Check, CircleAlert, Plane, Scale } from "lucide-react";
+import { ArrowRight, BedDouble, CalendarDays, Check, CircleAlert, Plane, Scale, Ticket } from "lucide-react";
 import { dateRange, inr } from "@/lib/format";
 import { AiChip, Badge, Button, Card, CardHeader, cx, Meter, RuleChip } from "@/components/ui";
 
@@ -24,6 +24,8 @@ export type MoveOption = {
   budget_paise: number | null;
   late_groups: string[];
   flights: string[];
+  things_to_do: { option_id: string; name: string; starts: string; included: boolean; per_head_paise: number }[] | null;
+  lost_experiences: string[] | null;
 };
 
 export type MoveComparison = {
@@ -39,6 +41,7 @@ const PRODUCT: Record<string, { label: string; icon: typeof Plane }> = {
   air: { label: "Flights", icon: Plane },
   hotel: { label: "Hotel", icon: BedDouble },
   transfer: { label: "Transfers", icon: ArrowRight },
+  experience: { label: "Things to do", icon: Ticket },
 };
 
 function signed(paise: number) {
@@ -48,7 +51,7 @@ function signed(paise: number) {
 /** Plans changed: the ways to move a booked trip, side by side, priced from TBO today. */
 export function MoveOptions({ moves, busy, onPick }: { moves: MoveComparison; busy: boolean; onPick: (n: number) => void }) {
   const best = moves.options.reduce((a, o) => (o.extra_paise < a.extra_paise ? o : a), moves.options[0]);
-  const byProduct = ["air", "hotel", "transfer"].map((p) => {
+  const byProduct = ["air", "hotel", "transfer", "experience"].map((p) => {
     const lines = moves.cancellation.lines.filter((l) => l.product === p);
     return { p, n: lines.length, charge: lines.reduce((a, l) => a + l.charge_paise, 0), source: lines[0]?.source };
   }).filter((x) => x.n > 0);
@@ -142,6 +145,23 @@ export function MoveOptions({ moves, busy, onPick }: { moves: MoveComparison; bu
                 {o.late_groups.length ? <CircleAlert className="h-3.5 w-3.5" /> : <Check className="h-3.5 w-3.5" />}
                 {o.late_groups.length ? `${o.late_groups.join(", ")} lands after the cut-off` : "Everyone lands before kickoff"}
               </div>
+
+              {!!o.things_to_do?.length && (
+                <div className="mt-3 border-t border-line-2 pt-3 text-[12px]">
+                  <div className="text-muted">Things to do on day one, a head</div>
+                  <ul className="mt-1 space-y-1">
+                    {o.things_to_do.map((e) => (
+                      <li key={e.option_id} className="flex justify-between gap-3">
+                        <span>{e.name}{e.included && <span className="text-emerald-700"> · in the price</span>}</span>
+                        <span className="whitespace-nowrap tabular-nums">{inr(e.per_head_paise)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+              {!!o.lost_experiences?.length && (
+                <div className="mt-2 text-[12px] text-amber-700">No room that day for: {o.lost_experiences.join(", ")}</div>
+              )}
 
               <div className="mt-auto pt-4">
                 <Button

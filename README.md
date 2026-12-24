@@ -73,6 +73,9 @@ TBO what it costs today and ends as one change to approve:
   the hotel can't sell the smaller booking or cancelling is no longer free. Nobody else's bill goes up.
 - **The client cancels everything.** Every booking is cancelled by the rules it was sold with, and each payer's refund
   is worked out before anyone approves.
+- **They want something to do.** "Any experiences for the whole group on the first evening?" lists what has room for
+  everyone, then "add the sunset cruise" books it for the group. When the trip moves, a booked experience moves with it
+  if there is room that day, and each date option shows what else is on.
 - **A name is wrong.** Each ticket goes to the airline as a reissue request, which the airline decides and prices.
 
 If TBO refuses to cancel an old booking during one of these, the rest still goes ahead and that booking is listed for
@@ -105,6 +108,7 @@ one, each instance keeps its own state. Local runs don't use it.
 | TBO Hotel (code list, details, search, PreBook) | Mock that mirrors TBO's paths and fields; PreBook can move the price |
 | TBO Hotel (Book, BookingDetail, Cancel) | Mock on TBO's paths, with cancel charges by each rate's policy |
 | Transfers | Our own API shape (`/TransferAPI/*`), not TBO's |
+| Experiences | Our own API shape (`/ExperienceAPI/*`) and a small made-up catalogue for Goa and Udaipur, not TBO's |
 | `/sim/*` | Our demo controls: clock, failure switches, price moves, flight cancellations |
 | GST on hotel rooms | Modelled as 5% up to ₹7,500 a night, 18% above |
 | Payments | Mock "pay" on the guest link; no money moves |
