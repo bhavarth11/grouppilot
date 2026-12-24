@@ -173,16 +173,18 @@ def _opt(s: Session, trip_id: str, option_id: str) -> dict[str, Any]:
 
 
 def _same_rooms_together(hotels: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Rooms added later for late joiners show with the group's, if hotel, room, rate and terms are the same."""
+    """Rooms added for late joiners show with the group's, if the hotel, room, nightly rate and terms are the same."""
     out: dict[tuple[Any, ...], dict[str, Any]] = {}
     for h in hotels:
-        key = tuple(h.get(k) for k in ("hotel_name", "room_name", "per_room_night_paise", "cancel_by", "meal"))
-        if not h.get("hotel_name") or h["topup_paise"] or key not in out:
-            out[key if h.get("hotel_name") and not h["topup_paise"] else (h["option_id"],)] = h
+        rate = round((h.get("per_room_night_paise") or 0) / 100)  # a bigger booking can round a few paise apart
+        key = (h.get("hotel_name"), h.get("room_name"), h.get("cancel_by"), rate)
+        if not h.get("hotel_name") or h["topup_paise"]:
+            key = (h.get("option_id"), id(h))
+        if key not in out:
+            out[key] = h
             continue
-        kept = out[key]
         for k in ("rooms", "total_paise", "amount_paise", "travellers"):
-            kept[k] = (kept.get(k) or 0) + (h.get(k) or 0)
+            out[key][k] = (out[key].get(k) or 0) + (h.get(k) or 0)
     return list(out.values())
 
 
