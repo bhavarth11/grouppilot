@@ -96,7 +96,8 @@
               "remove_traveller",
               "modify",
               "disruption_rebook",
-              "refund"
+              "refund",
+              "move_trip"
             ],
             "title": "Kind",
             "type": "string"
@@ -374,7 +375,8 @@
                   "transfer.cancel",
                   "ledger.post",
                   "notify",
-                  "group_desk.request"
+                  "group_desk.request",
+                  "trip.reschedule"
                 ],
                 "type": "string"
               },
@@ -404,7 +406,8 @@
               "transfer.cancel",
               "ledger.post",
               "notify",
-              "group_desk.request"
+              "group_desk.request",
+              "trip.reschedule"
             ],
             "title": "Op",
             "type": "string"
@@ -1782,6 +1785,58 @@
           }
         },
         "summary": "Overview",
+        "tags": [
+          "views"
+        ]
+      }
+    },
+    "/views/trips/{trip_id}/moves": {
+      "get": {
+        "description": "The open comparison of ways to move a booked trip (plans changed), or null.",
+        "operationId": "trip_moves_views_trips__trip_id__moves_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "trip_id",
+            "required": true,
+            "schema": {
+              "title": "Trip Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": true,
+                      "type": "object"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Trip Moves Views Trips  Trip Id  Moves Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Trip Moves",
         "tags": [
           "views"
         ]

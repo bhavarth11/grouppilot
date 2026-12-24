@@ -18,7 +18,11 @@ How a step runs (`_run_step`):
 3. An answer that is not certain (timeout, 5xx) means "maybe booked": look the booking up first. Found: the
    step is done. Not found: try again, at most `execution.max_attempts` calls in all.
 
-End states: "done" (everything ran), "voided" (a price moved: nothing kept, re-approve), "rolled_back" (a step
+Letting go of old bookings (`LET_GO`, in a change that moves or cancels a trip) works differently. Those steps run
+last, after everything new is secured. If TBO refuses one, undoing the new trip would leave the group with neither,
+so the step is marked failed, listed for the agent to finish by hand, and the rest carries on.
+
+End states: "done" (everything ran, `needs_attention` lists any old booking TBO wouldn't cancel), "voided" (a price moved: nothing kept, re-approve), "rolled_back" (a step
 failed and every done step was undone), "failed" (a step failed and something could not be undone: a ticket
 already issued, or a compensation that itself failed; the result lists what needs the agent).
 """
@@ -404,8 +408,9 @@ def _air_change_request(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, An
     """Full cancellation of a ticketed PNR whose flight the airline cancelled: a refund with no charge. TBO works
     it offline, so the booking becomes pending_airline until GetChangeRequestStatus says Completed."""
     try:
-        out = _air_resp_inner(call(get_tbo().air_send_change_request, op.params["tbo_booking_id"], 1, 2, None,
-                                   "Flight cancelled by the airline: full refund"))
+        out = _air_resp_inner(call(get_tbo().air_send_change_request, op.params["tbo_booking_id"], 1,
+                                   int(op.params.get("cancellation_type", 2)), None,
+                                   op.params.get("remarks", "Flight cancelled by the airline: full refund")))
         crs = [x["ChangeRequestId"] for x in out.get("TicketCRInfo") or []]
     except StepFailed as e:
         if "already open" not in str(e):
@@ -479,6 +484,63 @@ def _transfer_cancel(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
     return {"cancelled": step.result["supplier_id"], "charge_paise": charge}
 
 
+def _cancel_booking(ctx: Ctx, op: Op, kind: str, fn: Callable[[str], dict[str, Any]], ref: str) -> dict[str, Any]:
+    """Cancel a booking made by an earlier change (moving the trip). TBO charges by the policy in force today."""
+    data = call(fn, ref)
+    charge = _paise(data.get("CancellationCharge") or 0)
+    b = ctx.s.get(m.Booking, op.params["booking_id"])
+    if b:
+        b.status = "cancelled"
+    return {"cancelled": ref, "product": kind, "charge_paise": charge,
+            "refund_paise": _paise(data.get("RefundAmount") or 0)}
+
+
+def _cancelled_lookup(ctx: Ctx, op: Op, kind: str, detail: dict[str, Any] | None, ref: str) -> dict[str, Any] | None:
+    """After a timeout: did our cancel get through? Cancelling twice is an error at TBO, so look first."""
+    det = (detail or {}).get("BookingDetail", detail or {})
+    if det.get("BookingStatus") != "Cancelled":
+        return None
+    b = ctx.s.get(m.Booking, op.params["booking_id"])
+    if b:
+        b.status = "cancelled"
+    return {"cancelled": ref, "product": kind, "charge_paise": _paise(det.get("CancellationCharge") or 0),
+            "refund_paise": _paise(det.get("RefundAmount") or 0)}
+
+
+def _hotel_cancel_lookup(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any] | None:
+    b = ctx.s.get(m.Booking, op.params["booking_id"])
+    d = call(get_tbo().hotel_booking_detail, reference_id=b.data.get("reference")) if b else None
+    return _cancelled_lookup(ctx, op, "hotel", d, op.params["confirmation"])
+
+
+def _transfer_cancel_lookup(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any] | None:
+    b = ctx.s.get(m.Booking, op.params["booking_id"])
+    d = call(get_tbo().transfer_booking_detail, reference_id=b.data.get("reference")) if b else None
+    return _cancelled_lookup(ctx, op, "transfer", d, op.params["supplier_id"])
+
+
+def _hotel_cancel_booking(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    return _cancel_booking(ctx, op, "hotel", get_tbo().hotel_cancel, op.params["confirmation"])
+
+
+def _transfer_cancel_booking(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    return _cancel_booking(ctx, op, "transfer", get_tbo().transfer_cancel, op.params["supplier_id"])
+
+
+def _trip_reschedule(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
+    """Our own record only: the trip's dates (and its must-arrive-by day) follow the bookings that replaced it."""
+    data = dict(ctx.trip.data)
+    old = data.get("start_date")
+    data["start_date"], data["end_date"] = op.params["start"], op.params["end"]
+    if data.get("must_arrive_by"):
+        data["must_arrive_by"] = op.params["start"] + str(data["must_arrive_by"])[10:]
+    ctx.trip.data = data
+    for q in ctx.s.query(m.Quote).filter(m.Quote.trip_id == ctx.trip.id, m.Quote.status.in_(("accepted", "option"))):
+        status = "accepted" if q.id == op.params.get("quote_id") else "superseded"
+        q.status, q.data = status, {**q.data, "status": status}
+    return {"from": old, "to": op.params["start"]}
+
+
 def _group_desk(ctx: Ctx, op: Op, step: m.ExecutionStep) -> dict[str, Any]:
     """There is no TBO API for a group block: we record the request for the agent to send to the group desk."""
     opt = ctx.option(op.params["option_id"])
@@ -527,11 +589,16 @@ HANDLERS: dict[str, Handler] = {
     "air.hold": Handler(_air_hold, _air_hold_lookup, _air_release),
     "air.ticket": Handler(_air_ticket, _air_ticket_lookup),
     "air.change_request": Handler(_air_change_request),
+    "hotel.cancel": Handler(_hotel_cancel_booking, _hotel_cancel_lookup),
+    "transfer.cancel": Handler(_transfer_cancel_booking, _transfer_cancel_lookup),
+    "trip.reschedule": Handler(_trip_reschedule),
     "transfer.book": Handler(_transfer_book, _transfer_lookup, _transfer_cancel),
     "group_desk.request": Handler(_group_desk, None, _group_desk_withdraw),
     "ledger.post": Handler(_ledger),
     "notify": Handler(_notify),
 }
+LET_GO = {"air.change_request", "hotel.cancel", "transfer.cancel"}  # cancelling what an earlier change booked
+LET_GO_KINDS = {"move_trip"}
 READ_ONLY = {"hotel.prebook", "air.farequote", "ledger.post", "notify"}  # safe to simply call again
 
 
@@ -642,6 +709,25 @@ def _summary(row: m.Change, steps: list[m.ExecutionStep], **extra: Any) -> dict[
                        "result": st.result} for st in sorted(steps, key=lambda x: x.seq)], **extra}
 
 
+def _stop(ctx: Ctx, row: m.Change, op: Op, st: m.ExecutionStep, e: PriceMoved | StepFailed) -> dict[str, Any]:
+    """A step failed for good: undo what can be undone, post only what was kept, and say what needs the agent."""
+    s, moved = ctx.s, isinstance(e, PriceMoved)
+    st.status = "failed"
+    st.result = {**(st.result or {}), "error": str(e)}
+    if isinstance(e, PriceMoved):
+        st.result = {**st.result, "price_moved": True, "expected_paise": e.expected_paise, "now_paise": e.now_paise}
+    s.commit()
+    undone = _compensate(ctx)
+    _ledger_for_partial(ctx)
+    row.status = "failed" if ctx.needs_attention else ("voided" if moved else "rolled_back")
+    event = "change.voided" if moved else f"change.{row.status}"
+    extra = {} if moved else {"needs_attention": ctx.needs_attention}
+    audit.record(s, "system", event, trip_id=ctx.diff.trip_id, change_id=row.id, seq=op.seq, reason=str(e), **extra)
+    s.commit()
+    return _summary(row, list(ctx.steps.values()), undone=undone, needs_attention=ctx.needs_attention,
+                    reason=f"Price moved: {e}. Re-approve the new price." if moved else str(e))
+
+
 def execute(s: Session, change_id: str, token: str, actor: str = "agent") -> dict:
     row, diff = load_diff(s, change_id)
     existing = s.query(m.ExecutionStep).filter_by(change_id=change_id).all()
@@ -682,31 +768,17 @@ def execute(s: Session, change_id: str, token: str, actor: str = "agent") -> dic
             continue  # never run a done step twice
         try:
             res = _run_step(ctx, op, st)
-        except PriceMoved as e:
-            st.status = "failed"
-            st.result = {**(st.result or {}), "error": str(e), "price_moved": True,
-                         "expected_paise": e.expected_paise, "now_paise": e.now_paise}
-            s.commit()
-            undone = _compensate(ctx)
-            _ledger_for_partial(ctx)
-            row.status = "voided" if not ctx.needs_attention else "failed"
-            audit.record(s, "system", "change.voided", trip_id=diff.trip_id, change_id=change_id, seq=op.seq,
-                         reason=str(e))
-            s.commit()
-            return _summary(row, list(by_seq.values()), reason=f"Price moved: {e}. Re-approve the new price.",
-                            undone=undone, needs_attention=ctx.needs_attention)
-        except StepFailed as e:
+        except (PriceMoved, StepFailed) as e:
+            if op.op not in LET_GO or diff.kind not in LET_GO_KINDS:
+                return _stop(ctx, row, op, st, e)
             st.status = "failed"
             st.result = {**(st.result or {}), "error": str(e)}
+            ctx.needs_attention.append(f"TBO refused: {op.params.get('label', op.op)} ({e}). Cancel it by hand, "
+                                       "and hold its refund until it is cancelled.")
+            audit.record(s, "system", "step.needs_attention", trip_id=diff.trip_id, change_id=change_id, seq=op.seq,
+                         op=op.op, error=str(e))
             s.commit()
-            undone = _compensate(ctx)
-            _ledger_for_partial(ctx)
-            row.status = "failed" if ctx.needs_attention else "rolled_back"
-            audit.record(s, "system", f"change.{row.status}", trip_id=diff.trip_id, change_id=change_id, seq=op.seq,
-                         reason=str(e), needs_attention=ctx.needs_attention)
-            s.commit()
-            return _summary(row, list(by_seq.values()), reason=str(e), undone=undone,
-                            needs_attention=ctx.needs_attention)
+            continue
         st.status = "done"
         st.result = {**(st.result or {}), **res}
         audit.record(s, "system", "step.done", trip_id=diff.trip_id, change_id=change_id, seq=op.seq, op=op.op,
@@ -725,4 +797,4 @@ def execute(s: Session, change_id: str, token: str, actor: str = "agent") -> dic
     row.status = "done"
     audit.record(s, actor, "change.done", trip_id=diff.trip_id, change_id=change_id, trip_version=trip.version)
     s.commit()
-    return _summary(row, list(by_seq.values()), trip_version=trip.version)
+    return _summary(row, list(by_seq.values()), trip_version=trip.version, needs_attention=ctx.needs_attention)

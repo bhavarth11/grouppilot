@@ -125,7 +125,8 @@
                   "transfer.cancel",
                   "ledger.post",
                   "notify",
-                  "group_desk.request"
+                  "group_desk.request",
+                  "trip.reschedule"
                 ],
                 "type": "string"
               },
@@ -156,7 +157,8 @@
               "transfer.cancel",
               "ledger.post",
               "notify",
-              "group_desk.request"
+              "group_desk.request",
+              "trip.reschedule"
             ],
             "title": "Op",
             "type": "string"
@@ -228,7 +230,8 @@
           "remove_traveller",
           "modify",
           "disruption_rebook",
-          "refund"
+          "refund",
+          "move_trip"
         ],
         "title": "Kind",
         "type": "string"
@@ -362,7 +365,8 @@
           "transfer.cancel",
           "ledger.post",
           "notify",
-          "group_desk.request"
+          "group_desk.request",
+          "trip.reschedule"
         ],
         "title": "Op",
         "type": "string"
@@ -464,7 +468,8 @@
               "transfer.cancel",
               "ledger.post",
               "notify",
-              "group_desk.request"
+              "group_desk.request",
+              "trip.reschedule"
             ],
             "type": "string"
           },
@@ -495,7 +500,8 @@
           "transfer.cancel",
           "ledger.post",
           "notify",
-          "group_desk.request"
+          "group_desk.request",
+          "trip.reschedule"
         ],
         "title": "Op",
         "type": "string"
@@ -569,7 +575,8 @@
               "remove_traveller",
               "modify",
               "disruption_rebook",
-              "refund"
+              "refund",
+              "move_trip"
             ],
             "title": "Kind",
             "type": "string"
@@ -738,7 +745,8 @@
                   "transfer.cancel",
                   "ledger.post",
                   "notify",
-                  "group_desk.request"
+                  "group_desk.request",
+                  "trip.reschedule"
                 ],
                 "type": "string"
               },
@@ -769,7 +777,8 @@
               "transfer.cancel",
               "ledger.post",
               "notify",
-              "group_desk.request"
+              "group_desk.request",
+              "trip.reschedule"
             ],
             "title": "Op",
             "type": "string"

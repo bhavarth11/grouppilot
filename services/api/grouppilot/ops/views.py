@@ -31,7 +31,7 @@ def _budget_per_head_paise(brief: str | None) -> int | None:
 
 
 def _latest_quote(s: Session, trip_id: str) -> m.Quote | None:
-    return (s.query(m.Quote).filter(m.Quote.trip_id == trip_id, m.Quote.status != "superseded")
+    return (s.query(m.Quote).filter(m.Quote.trip_id == trip_id, m.Quote.status.notin_(("superseded", "option")))
             .order_by(m.Quote.created_at.desc(), m.Quote.id.desc()).first())
 
 
@@ -230,3 +230,11 @@ def plan(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any]:
         "transfers": sorted(transfers.values(), key=lambda x: str(x.get("service_date"))),
         "considered": considered,
     }
+
+
+@router.get("/trips/{trip_id}/moves")
+def trip_moves(trip_id: str, s: Session = Depends(get_session)) -> dict[str, Any] | None:
+    """The open comparison of ways to move a booked trip (plans changed), or null."""
+    from ..safewrite.replan import latest_comparison
+
+    return latest_comparison(s, trip_id)

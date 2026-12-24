@@ -24,6 +24,8 @@ import { dateRange, day, inr, KIND_LABEL, nights, tidy, time } from "@/lib/forma
 import { ActivityList } from "@/components/ActivityList";
 import { CopilotPanel, type LiveTurn } from "@/components/trip/CopilotPanel";
 import { BriefCard, PlanView } from "@/components/trip/PlanView";
+import { MoveOptions, type MoveComparison } from "@/components/trip/MoveOptions";
+import { MOVE_ASK } from "@/components/tour/steps";
 import { ProgressStrip } from "@/components/trip/ProgressStrip";
 import { ReviewDrawer } from "@/components/trip/ReviewDrawer";
 import { PaymentsPanel, TravellersTable } from "@/components/trip/TripTabs";
@@ -32,7 +34,7 @@ import type { Activity } from "@/lib/api";
 
 type Chat = { mode: string; messages: (ChatMessage & { at?: string })[]; steps: Step[] };
 type Tab = "plan" | "travellers" | "payments" | "activity";
-const PROPOSERS = ["propose_booking", "propose_rebooking"];
+const PROPOSERS = ["propose_booking", "propose_rebooking", "propose_trip_move"];
 const PLANNERS = ["build_quote", "revise_quote"];
 const CITY: Record<string, string> = { DEL: "Delhi", BOM: "Mumbai", BLR: "Bengaluru" };
 const WHATIF_NOTE: Record<string, string> = {
@@ -49,6 +51,7 @@ export default function TripPage() {
   const [links, setLinks] = useState<GuestLink[]>([]);
   const [presets, setPresets] = useState<PayerPreset[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
+  const [moves, setMoves] = useState<MoveComparison | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [progress, setProgress] = useState<Progress | null>(null);
   const [drawer, setDrawer] = useState(false);
@@ -60,14 +63,16 @@ export default function TripPage() {
   const busyRef = useRef(false);
 
   const refresh = useCallback(async () => {
-    const [t, c, p, g, a] = await Promise.all([
+    const [t, c, p, g, a, mv] = await Promise.all([
       api<TripDetail>(`/trips/${id}`),
       api<Chat>(`/trips/${id}/copilot`),
       api<Plan>(`/views/trips/${id}/plan`),
       api<GuestLink[]>(`/trips/${id}/guest-links`),
       api<Activity[]>(`/views/activity?trip_id=${id}&limit=40`),
+      api<MoveComparison | null>(`/views/trips/${id}/moves`).catch(() => null),
     ]);
     setTrip(t);
+    setMoves(mv);
     setChat(c);
     setPlan(p);
     setLinks(g);
@@ -117,6 +122,7 @@ export default function TripPage() {
     setLive({ text: message, steps: [], running: "Thinking", notes: [], started: Date.now() });
     let proposed: string | null = null;
     let planned = false;
+    let compared = false;
     try {
       await streamTurn(id, message, (e) => {
         switch (e.event) {
@@ -142,6 +148,7 @@ export default function TripPage() {
             const p = e.data.steps.find((x) => PROPOSERS.includes(x.tool) && x.ok);
             proposed = p?.summary.match(/chg_[0-9a-f]+/)?.[0] ?? null;
             planned = e.data.steps.some((x) => PLANNERS.includes(x.tool) && x.ok);
+            compared = e.data.steps.some((x) => x.tool === "compare_trip_moves" && x.ok);
             break;
           }
         }
@@ -156,6 +163,7 @@ export default function TripPage() {
         setTab("plan");
         emit("plan-ready");
       }
+      if (compared) emit("moves-ready");
     } catch (e) {
       setNote(String(e));
     } finally {
@@ -299,7 +307,7 @@ export default function TripPage() {
             <Callout
               tone="amber"
               icon={<BadgeCheck className="h-4 w-4" />}
-              title={`${open.kind === "rebook" ? "Rebooking" : "Booking"} ready for your approval · ${inr(open.total_charge_paise)}`}
+              title={`${open.kind === "move_trip" ? "Change of plans" : open.kind === "rebook" ? "Rebooking" : "Booking"} ready for your approval · ${open.kind === "move_trip" ? `${inr(Math.round(open.total_charge_paise / 100) * 100 - Math.round(open.total_refund_paise / 100) * 100)} net` : inr(open.total_charge_paise)}`}
               action={<Button variant="dark" size="md" data-tour="review-button" onClick={() => openChange(open.change_id)}>Review and approve</Button>}
             >
               {tidy(open.summary)}. Proposed by the copilot; nothing is booked until you approve.
@@ -310,11 +318,17 @@ export default function TripPage() {
             <Callout
               tone="green"
               icon={<BadgeCheck className="h-4 w-4" />}
-              title={`Booked on TBO · ${inr(lastDone.total_charge_paise)}`}
-              action={<Button size="sm" onClick={() => openChange(lastDone.change_id)}>View the booking</Button>}
+              title={lastDone.kind === "move_trip" ? `Trip moved on TBO · ${lastDone.summary?.replace(/^Move the trip to /, "") ?? ""}` : `Booked on TBO · ${inr(lastDone.total_charge_paise)}`}
+              action={<Button size="sm" onClick={() => openChange(lastDone.change_id)}>{lastDone.kind === "move_trip" ? "View the change" : "View the booking"}</Button>}
             >
-              {lastDone.steps} steps ran in order and are in the audit log. GroupPilot is watching these PNRs for cancellations.
+              {lastDone.kind === "move_trip"
+                ? `${lastDone.steps} steps ran in order: new trip booked first, old bookings cancelled last. Airline cancellations show as pending until the airline confirms. Everything is in the audit log.`
+                : `${lastDone.steps} steps ran in order and are in the audit log. GroupPilot is watching these PNRs for cancellations.`}
             </Callout>
+          )}
+
+          {moves && moves.options.length > 0 && (
+            <MoveOptions moves={moves} busy={busy} onPick={(n) => send(`Go with option ${n}`)} />
           )}
 
           <Tabs<Tab>
@@ -373,7 +387,9 @@ function chips(trip: TripDetail, plan: Plan): { text: string; tour?: string }[] 
   const stage = plan.trip.stage;
   if (!plan.quote) return [{ text: "Plan this from the brief", tour: "chip-plan" }];
   if (stage === "disrupted") return [{ text: `IndiGo cancelled ${plan.trip.disruptions[0]?.flight ?? "the flight"}. What do we do?` }];
-  if (stage === "approve" || stage === "booked") return stage === "booked" ? [{ text: "Any disruptions on this trip?" }] : [];
+  if (stage === "approve" || stage === "booked") {
+    return stage === "booked" ? [{ text: MOVE_ASK, tour: "chip-move" }, { text: "Any disruptions on this trip?" }] : [];
+  }
   const origins = Object.keys(trip.by_origin);
   const group = origins.includes("DEL") ? "DEL" : origins[origins.length - 1];
   const out: { text: string; tour?: string }[] = [{ text: `Move the ${CITY[group] ?? group} group to the Air India flight` }];

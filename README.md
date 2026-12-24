@@ -1,9 +1,14 @@
 # GroupPilot
 
-A group travel copilot for TBO agencies. The agent pastes a client's brief; the copilot plans flights from
-every city, hotels and transfers through TBO, splits the bill by who pays, and proposes the booking. Nothing
-books until the agent approves an exact diff and rupee total, and execution runs reversible steps first so a
-late failure rolls back cleanly.
+A group travel copilot for TBO agencies, built for what happens after a group trip is booked. Plans change:
+the client moves the dates, wants another hotel, or an airline cancels a flight. The copilot asks TBO what
+letting go of each booking costs, prices the alternatives on TBO, and lays the options side by side. Nothing
+changes until the agent approves one exact diff and rupee total. Old bookings are cancelled only after the whole
+new trip is booked, so if the new trip can't be booked, the original stays in place.
+
+The same engine plans and books the trip in the first place: the agent pastes a client's brief, and the copilot
+plans flights from every city, hotels and transfers through TBO, splits the bill by who pays, and proposes the
+booking.
 
 VoyageHack 4.0 (TBO), Round 2 prototype.
 
@@ -30,25 +35,40 @@ network. Set the key (see `.env.example`) to run the live Claude copilot over th
 
 ## Demo, as it runs today
 
-Open the app and click **Start here**. The guided demo walks through the real app in 13 steps, and each step
-can do itself or wait for you to click:
+Open the app and click **Start here**. The guided demo walks through the real app in 16 steps, and each step
+can do itself or wait for you to click. First the trip is booked:
 
 1. **The desk.** Every open group trip, its stage and the one thing it needs next.
 2. **The brief.** Zenith Pharma's HR email: 28 people from Mumbai, Bengaluru and Delhi, company pays, two
    spouses pay their own way, everyone lands by 2 pm.
 3. **Plan.** The copilot searches flights out and back from each city, a 4-star hotel with a hall, and
    transfers, then builds one quote split by payer and checked against the ₹32,000 a head budget.
-4. **Propose.** "Book it" turns the quote into one change. Nothing books yet.
-5. **Approve.** The review shows every step in order, the exact total and the checks. Approval happens only
-   here, and signs that exact plan.
-6. **Book.** Reversible steps run first (fare and price re-checks, hotel and transfer bookings), low-cost
-   tickets last, and the page shows each step as it finishes.
-7. **Disruption.** IndiGo cancels 6E 2134. The copilot finds it, proposes a rebooking that still lands before
-   kickoff, with refunds, and it is approved and booked the same way.
+4. **Propose, approve, book.** "Book it" turns the quote into one change. The review shows every step in order,
+   the exact total and the checks; approval happens only here and signs that exact plan. Reversible steps run
+   first, low-cost tickets last.
+
+Then, the main story, **plans change** after booking:
+
+5. **The ask.** Zenith's HR writes: "Our CEO can't make the 14th. Can we push the offsite by a week? What does
+   each option cost?"
+6. **The cost of letting go.** The copilot asks TBO what cancelling each booking costs today: airline fees per
+   ticket from `GetCancellationCharges`, the hotel and transfers from the cancellation policy they were sold
+   with. Nothing is cancelled.
+7. **Three options, side by side.** A week later at the same hotel, a week later at a cheaper hotel with
+   meeting rooms, or two weeks later. Each is priced by a fresh TBO search and shows the new total, the
+   difference from what was paid, the cancellation charges, the extra to pay, the per-head cost against the
+   budget, and whether everyone still lands before kickoff. The options come from `policy/policy.yaml`.
+8. **Pick, review, approve.** Choosing an option (a click, or "go with option 2" in chat) turns it into one
+   change: book the new flights, rooms and transfers first, then cancel the old bookings, refund each payer
+   what they paid, charge them the new trip under the same payer rules, and put the cancellation charges on
+   Zenith, which asked for the change.
+9. **Moved.** Each step runs against TBO in order. TBO has no amend call, so a move is cancel and rebook; old
+   tickets go to the airline as change requests and show as pending until the airline works them.
 
 The **What if…?** menu (and **Show me** on the overview) replays the hard cases live: TBO rejecting a ticket
 halfway through (everything already booked is undone), a booking that times out after TBO took it (no
-double booking), and an airline cancellation. The demo bar at the bottom resets everything between takes;
+double booking), and an airline cancelling a booked flight, where the copilot proposes a rebooking that still
+lands before kickoff, with refunds. The demo bar at the bottom resets everything between takes;
 `make demo` does the same from the terminal.
 
 ## Deploy the demo to Vercel

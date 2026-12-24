@@ -15,9 +15,10 @@ OpName = Literal[
     "hotel.prebook", "hotel.book", "hotel.cancel",
     "air.farequote", "air.hold", "air.ticket", "air.release_pnr", "air.change_request",
     "transfer.book", "transfer.cancel",
-    "ledger.post", "notify", "group_desk.request",
+    "ledger.post", "notify", "group_desk.request", "trip.reschedule",
 ]
-ChangeKind = Literal["book_quote", "add_traveller", "remove_traveller", "modify", "disruption_rebook", "refund"]
+ChangeKind = Literal["book_quote", "add_traveller", "remove_traveller", "modify", "disruption_rebook", "refund",
+                     "move_trip"]
 ChangeStatus = Literal["proposed", "approved", "executing", "done", "voided", "failed", "rolled_back"]
 Proposer = Literal["copilot", "agent", "bot", "system"]
 

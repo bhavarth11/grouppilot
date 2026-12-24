@@ -42,7 +42,7 @@ def preview(s: Session, change_id: str) -> Preview:
     ]
     first_irreversible = next((o.seq for o in diff.ops if not o.reversible), None)
     late_reversible = [o for o in diff.ops if first_irreversible and o.seq > first_irreversible and o.reversible
-                       and o.op not in ("ledger.post", "notify")]
+                       and o.op not in ("ledger.post", "notify", "trip.reschedule")]
     rules = [
         Check(name="kill_switch", ok=not policy.kill_switch,
               detail="Kill switch is on: nothing executes" if policy.kill_switch else "Kill switch off"),

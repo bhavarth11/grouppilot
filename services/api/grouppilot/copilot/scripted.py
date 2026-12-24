@@ -19,6 +19,9 @@ MOVE_GROUP = re.compile(r"\bmove (?:the )?([a-z]+) (?:group|people|team|travelle
                         r"(.+?)(?: flight| one)?[.!]?$", re.I)
 DISRUPTED = re.compile(r"\b(cancell?ed|disrupt\w*|grounded|called off)\b", re.I)
 FLIGHT_NO = re.compile(r"\b([A-Z0-9]{2}) ?(\d{3,4})\b")
+MOVE_TRIP = re.compile(r"\b(?:push|postpone|reschedul\w*|shift|move)\b[^.?!]*\b(?:offsite|trip|dates?|week|event)\b"
+                       r"|\bplans? (?:have |has )?changed\b", re.I)
+PICK_OPTION = re.compile(r"\b(?:go with|pick|choose|take)\s+(?:option\s*)?(\d)\b|\boption\s*(\d)\b", re.I)
 SINGLE_ROOM = re.compile(r"\bsingle[- ]room\b.*?\bfor ([a-z]+)", re.I)
 CITIES = {"delhi": "DEL", "new delhi": "DEL", "mumbai": "BOM", "bombay": "BOM", "bengaluru": "BLR",
           "bangalore": "BLR", "goa": "GOI", "udaipur": "UDR", "jaipur": "JAI"}
@@ -301,11 +304,93 @@ def _rebooking_reply(ctx: registry.ToolContext, found: dict[str, Any], r: dict[s
     return "\n".join(lines)
 
 
+def _booked(ctx: registry.ToolContext) -> bool:
+    return ctx.session.query(m.Booking).filter(m.Booking.trip_id == ctx.trip_id,
+                                               m.Booking.status.in_(("ticketed", "confirmed"))).count() > 0
+
+
+def _move_options(ctx: registry.ToolContext) -> dict[int, m.Quote]:
+    rows = (ctx.session.query(m.Quote).filter_by(trip_id=ctx.trip_id, status="option")
+            .order_by(m.Quote.created_at.desc(), m.Quote.id.desc()).all())
+    out: dict[int, m.Quote] = {}
+    for q in rows:
+        n = (q.data.get("plan_change") or {}).get("n")
+        if n and n not in out:
+            out[n] = q
+    return out
+
+
+def _dates(a: str, b: str) -> str:
+    x, y = date.fromisoformat(a), date.fromisoformat(b)
+    return f"{x.day} to {y.day} {y:%b}" if x.month == y.month else f"{x.day} {x:%b} to {y.day} {y:%b}"
+
+
+def _signed(inr_value: int) -> str:
+    return f"{inr(inr_value * 100)} more" if inr_value >= 0 else f"{inr(-inr_value * 100)} less"
+
+
+def move_trip(ctx: registry.ToolContext, on_step: Any) -> str:
+    r = _call(ctx, on_step, "compare_trip_moves", trip_id=ctx.trip_id).data
+    cur = r["current"]
+    air = sum(x["charge_inr"] for x in r["cancellation_lines"] if "PNR" in x["what"])
+    rest = r["cancellation_inr"] - air
+    lines = [f"Here are {len(r['options'])} ways to move the trip. Letting go of today's bookings costs "
+             f"{inr(r['cancellation_inr'] * 100)} in cancellation charges.", "",
+             f"Today: {_dates(cur['start'], cur['end'])} at {cur['hotel']}, {inr(cur['paid_inr'] * 100)} paid. "
+             f"Cancelling the flights costs {inr(air * 100)} under TBO's fare rules; the hotel and transfers "
+             + ("are still free to cancel." if rest == 0 else f"cost {inr(rest * 100)}."), ""]
+    budget = _budget_per_head(_trip_brief(ctx))
+    for o in r["options"]:
+        where = f"{o['hotel']} (same hotel)" if o["same_hotel"] else o["hotel"]
+        head = f"{inr(o['per_head_inr'] * 100)} a head"
+        if budget:
+            gap = budget - o["per_head_inr"]
+            head += " (under budget)" if gap >= 0 else f" ({inr(-gap * 100)} over budget)"
+        land = ("Everyone lands in time." if not o["late_groups"]
+                else f"{', '.join(o['late_groups'])} lands after the cutoff.")
+        lines.append(f"Option {o['n']}: {_dates(*o['dates'].split(' to '))} at {where}. New total "
+                     f"{inr(o['new_total_inr'] * 100)}, {_signed(o['price_diff_inr'])} than today. Extra to pay "
+                     f"{inr(o['extra_inr'] * 100)} with the charges. {head}. {land}")
+    lines += ["", "Say \"go with option 2\" (or any number) and I'll put it up for your approval. Nothing is "
+                  "cancelled or booked until you approve."]
+    return "\n".join(lines)
+
+
+def _trip_brief(ctx: registry.ToolContext) -> str | None:
+    trip = ctx.session.get(m.Trip, ctx.trip_id)
+    return str(trip.data.get("brief") or "") if trip else None
+
+
+def pick_move(ctx: registry.ToolContext, on_step: Any, n: int) -> str:
+    q = _move_options(ctx).get(n)
+    if q is None:
+        return f"I don't have an option {n}. Ask me to compare the options again."
+    r = _call(ctx, on_step, "propose_trip_move", trip_id=ctx.trip_id, quote_id=q.id).data
+    pc = q.data["plan_change"]
+    net = r["net_inr"]
+    trip = ctx.session.get(m.Trip, ctx.trip_id)
+    payer = ctx.session.get(m.Payer, trip.data.get("sponsor_payer_id") or "") if trip else None
+    sponsor = (payer.data.get("name") if payer else None) or "the sponsor"
+    return "\n".join([
+        f"Option {n} is ready for your approval: {_dates(pc['start'], pc['end'])} at {pc['hotel']}.", "",
+        f"Net to pay: {inr(net * 100) if net >= 0 else '-' + inr(-net * 100)}, including "
+        f"{inr(r['cancellation_inr'] * 100)} in cancellation charges, which {sponsor} carries as the payer who "
+        "asked for the change. Everyone else is refunded what they paid and charged their share of the new trip.", "",
+        "Order: the new flights, hotel and transfers are booked first. The old bookings are cancelled only after that, "
+        "so if the new trip can't be booked, the original stays in place. TBO can't amend a booking, so this is "
+        "cancel and rebook.",
+        "", "Open the change panel and approve when you're happy. Nothing changes until you approve."])
+
+
 def run(s: Session, trip_id: str, user_text: str, on_step: Any) -> str:
     ctx = registry.ToolContext(session=s, actor="copilot", trip_id=trip_id)
     try:
         if DISRUPTED.search(user_text) or (FLIGHT_NO.search(user_text.upper()) and _open_rebooking(ctx)):
             return disruption(ctx, on_step, user_text)
+        if (pk := PICK_OPTION.search(user_text)) and _move_options(ctx):
+            return pick_move(ctx, on_step, int(pk.group(1) or pk.group(2)))
+        if MOVE_TRIP.search(user_text) and not MOVE_GROUP.search(user_text.strip()) and _booked(ctx):
+            return move_trip(ctx, on_step)
         if BOOK_WORDS.search(user_text):
             return propose(ctx, on_step)
         if mv := MOVE_GROUP.search(user_text.strip()):

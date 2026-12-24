@@ -56,7 +56,7 @@ def _resolve(s: Session, token: str) -> tuple[str, m.Household | m.Payer]:
 
 
 def current_quote(s: Session, trip_id: str) -> m.Quote | None:
-    return (s.query(m.Quote).filter(m.Quote.trip_id == trip_id, m.Quote.status != "superseded")
+    return (s.query(m.Quote).filter(m.Quote.trip_id == trip_id, m.Quote.status.notin_(("superseded", "option")))
             .order_by(m.Quote.created_at.desc(), m.Quote.id.desc()).first())
 
 
