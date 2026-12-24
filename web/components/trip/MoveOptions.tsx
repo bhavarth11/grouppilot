@@ -61,7 +61,7 @@ export function MoveOptions({ moves, busy, onPick }: { moves: MoveComparison; bu
       <CardHeader
         icon={<CalendarDays className="h-4 w-4" />}
         title={`Plans changed: ${moves.options.length} ways to move the trip`}
-        sub="Priced from TBO today. Nothing is cancelled or booked until you approve one."
+        sub="Priced today for the new dates. Nothing is cancelled or booked until you approve one."
         right={<AiChip>Copilot</AiChip>}
       />
 

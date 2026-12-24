@@ -406,7 +406,7 @@ def pick_move(ctx: registry.ToolContext, on_step: Any, n: int, text: str = "") -
         + (f" There's no room for the {' or the '.join(full)} that day, so I left it out." if full else ""), "",
         f"Net to pay: {inr(net * 100) if net >= 0 else '-' + inr(-net * 100)}, including "
         f"{inr(r['cancellation_inr'] * 100)} in cancellation charges"
-        + (f" and {inr(sum(e['total_paise'] for e in add))} to add {'that' if len(add) == 1 else 'those'}. {sponsor} "
+        + (f" and {inr(sum(e['total_paise'] for e in add))} for {'the extra' if len(add) == 1 else 'the extras'}. {sponsor} "
            "carries the charges as the payer who " if add else f", which {sponsor} carries as the payer who ") +
         "asked for the change. Everyone else is refunded what they paid and charged their share of the new trip.", "",
         "Order: the new flights, hotel and transfers are booked first. The old bookings are cancelled only after that, "
